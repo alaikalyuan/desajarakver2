@@ -14,6 +14,7 @@ import Link from "next/link";
 import { NumberInput } from "@/components/forms/number-input";
 import { formatNumber, formatRupiah, parseDecimal, todayWIB } from "@/lib/format";
 import { resizePhoto } from "@/lib/image-resize";
+import { PRODUCT_IMAGES } from "@/lib/product-images";
 import {
   ArrowLeft,
   ArrowRight,
@@ -106,12 +107,6 @@ const OWNER_TYPE_ICONS: Record<string, LucideIcon> = {
   "Warga Tani": User,
   UMKM: Store,
   "BUMDes/Kopdes": Building2,
-};
-
-const PRODUCT_IMAGES: Record<string, string> = {
-  "Beras & Gabah": "/assets/Images/Gambar Padi Beras Desa Jarak.jpg",
-  "Jagung Pipil": "/assets/Images/Gambar Jagung Desa Jarak.jpg",
-  "Cabai & Sayur Dataran Rendah": "/assets/form-kemitraan/sayuran.jpg",
 };
 
 function storageKey(kind: FormKind, entryId: string | null, requestId: string | null) {

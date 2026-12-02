@@ -44,8 +44,9 @@ export default async function CaraKerjaPage() {
           <li>Daftar akun dan pilih &quot;Mitra&quot;.</li>
           <li>Cari hasil desa di Direktori, atau buat permintaan barang yang Anda butuhkan.</li>
           <li>
-            Tekan &quot;Nyatakan Minat&quot; untuk melihat nomor penjual, atau
-            tunggu penawaran masuk di Halaman Saya.
+            Tekan &quot;Nyatakan Minat&quot; lalu isi form minat pembeli (jumlah,
+            waktu, dan lokasi kirim). Setelah terkirim, nomor penjual terlihat.
+            Atau tunggu penawaran masuk di Halaman Saya.
           </li>
           <li>Terima atau tolak penawaran. Setelah diterima, hubungi penjual lewat WhatsApp.</li>
         </ol>

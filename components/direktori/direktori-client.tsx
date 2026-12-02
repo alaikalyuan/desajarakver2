@@ -10,6 +10,7 @@ import {
   mapRowToDirectoryOffer,
   mapRowToDirectoryRequest,
   thumbnailUrl,
+  type InterestDetails,
   type DirectoryOfferItem,
   type DirectoryRequestItem,
 } from "@/lib/listings";
@@ -80,6 +81,120 @@ function InterestGate({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * "Nyatakan Minat" on an offer: the buyer fills a short form, which the
+ * seller reads on their dashboard. The seller's contact shows after sending.
+ */
+function BuyerInterestForm({
+  offer,
+  defaultBuyerName,
+  busy,
+  error,
+  onSubmit,
+}: {
+  offer: DirectoryOfferItem;
+  defaultBuyerName: string;
+  busy: boolean;
+  error: string;
+  onSubmit: (details: InterestDetails) => void;
+}) {
+  const [buyerName, setBuyerName] = useState(defaultBuyerName);
+  const [quantity, setQuantity] = useState("");
+  const [neededDate, setNeededDate] = useState("");
+  const [deliveryLocation, setDeliveryLocation] = useState("");
+  const [note, setNote] = useState("");
+  const [missing, setMissing] = useState(false);
+  const unit = offer.capacity.split(" ").slice(1).join(" ");
+
+  return (
+    <form
+      className="buyer-interest-form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!buyerName.trim() || !quantity.trim()) {
+          setMissing(true);
+          return;
+        }
+        setMissing(false);
+        onSubmit({ buyerName, quantity, neededDate, deliveryLocation, note });
+      }}
+    >
+      <strong>Form Minat Pembeli</strong>
+      <p>
+        Isi kebutuhan Anda. Penjual akan melihat isian ini beserta nama dan
+        nomor HP akun Anda, lalu kontak penjual muncul di sini.
+      </p>
+
+      <label>
+        <span>Nama pembeli / instansi *</span>
+        <input
+          type="text"
+          value={buyerName}
+          maxLength={200}
+          onChange={(e) => setBuyerName(e.target.value)}
+          aria-invalid={missing && !buyerName.trim()}
+        />
+      </label>
+      <label>
+        <span>Jumlah yang dibutuhkan *</span>
+        <input
+          type="text"
+          inputMode="decimal"
+          value={quantity}
+          maxLength={100}
+          placeholder={unit ? `Contoh: 500 ${unit}` : "Contoh: 500 kg"}
+          onChange={(e) => setQuantity(e.target.value)}
+          aria-invalid={missing && !quantity.trim()}
+        />
+      </label>
+      <label>
+        <span>Kapan dibutuhkan</span>
+        <input
+          type="date"
+          value={neededDate}
+          min={todayWIB()}
+          onChange={(e) => setNeededDate(e.target.value)}
+        />
+      </label>
+      <label>
+        <span>Lokasi pengiriman</span>
+        <input
+          type="text"
+          value={deliveryLocation}
+          maxLength={200}
+          placeholder="Contoh: Gudang Kediri"
+          onChange={(e) => setDeliveryLocation(e.target.value)}
+        />
+      </label>
+      <label>
+        <span>Catatan untuk penjual</span>
+        <textarea
+          rows={3}
+          value={note}
+          maxLength={500}
+          placeholder="Contoh: mutu, kemasan, atau cara bayar yang diinginkan"
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </label>
+
+      {missing && (
+        <p className="modal-interest-error" role="alert">
+          Isi nama pembeli dan jumlah yang dibutuhkan.
+        </p>
+      )}
+      <button type="submit" className="card-button button-offer" disabled={busy}>
+        {busy ? "Mengirim..." : "Kirim Minat"}
+      </button>
+      {error && (
+        <p className="modal-interest-error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }
 
@@ -749,11 +864,15 @@ export function DirektoriClient({
     return revealedIds.has(item.id) || hasContact(item.contact);
   }
 
-  async function handleExpressInterest(listingId: string, kind: "request" | "offer") {
+  async function handleExpressInterest(
+    listingId: string,
+    kind: "request" | "offer",
+    details?: InterestDetails
+  ) {
     setInterestBusyId(listingId);
     setInterestError(null);
     try {
-      await expressInterest(listingId);
+      await expressInterest(listingId, details);
       const supabase = createClient();
       const { data: row } = await supabase
         .from("listings")
@@ -1614,43 +1733,25 @@ export function DirektoriClient({
                         Lihat Detail
                       </button>
 
-                      {/* "Nyatakan Minat" opens the detail, where the viewer
-                          confirms; the contact is revealed after that. */}
-                      {statusText !== "Selesai" &&
-                      user &&
-                      whatsAppUrl(item.contact.phone) ? (
-                        <a
-                          className="card-button button-offer"
-                          href={
-                            whatsAppUrl(
-                              item.contact.phone,
-                              `Halo ${item.business}, saya tertarik dengan penawaran ${item.title} di Direktori Desa Jarak.`
-                            )!
-                          }
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Hubungi via WhatsApp
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          className={`card-button ${
-                            statusText === "Selesai"
-                              ? "button-disabled"
-                              : "button-offer"
-                          }`}
-                          aria-disabled={
-                            statusText === "Selesai" ? "true" : "false"
-                          }
-                          disabled={statusText === "Selesai"}
-                          onClick={() =>
-                            setSelectedModal({ type: "offer", item })
-                          }
-                        >
-                          Nyatakan Minat
-                        </button>
-                      )}
+                      {/* "Nyatakan Minat" opens the detail, where the buyer
+                          fills the buyer form; the contact shows after that. */}
+                      <button
+                        type="button"
+                        className={`card-button ${
+                          statusText === "Selesai"
+                            ? "button-disabled"
+                            : "button-offer"
+                        }`}
+                        aria-disabled={
+                          statusText === "Selesai" ? "true" : "false"
+                        }
+                        disabled={statusText === "Selesai"}
+                        onClick={() =>
+                          setSelectedModal({ type: "offer", item })
+                        }
+                      >
+                        Nyatakan Minat
+                      </button>
                     </div>
                   </article>
                 );
@@ -1952,14 +2053,23 @@ export function DirektoriClient({
                       <div className="modal-section">
                         <h4>Informasi Pelaku Usaha</h4>
                         {user && !isRevealed(offerItem) ? (
-                          <InterestGate
-                            ownerLabel="penjual"
+                          <BuyerInterestForm
+                            key={offerItem.id}
+                            offer={offerItem}
+                            defaultBuyerName={user.businessName || user.fullName || ""}
                             busy={interestBusyId === offerItem.id}
                             error={interestError?.id === offerItem.id ? interestError.message : ""}
-                            onConfirm={() => handleExpressInterest(offerItem.id, "offer")}
+                            onSubmit={(details) =>
+                              handleExpressInterest(offerItem.id, "offer", details)
+                            }
                           />
                         ) : user ? (
                           <div className="modal-contact">
+                            {revealedIds.has(offerItem.id) && (
+                              <p className="buyer-interest-sent" role="status">
+                                Minat Anda sudah terkirim ke penjual.
+                              </p>
+                            )}
                             <p>
                               <strong>Nama penawar:</strong>{" "}
                               {offerItem.business}
