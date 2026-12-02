@@ -73,9 +73,9 @@ export function Sidebar({ isOpen, onClose }: Props) {
       <aside
         aria-label="Menu Analisis Desa"
         className={`
-        fixed inset-y-0 left-0 z-50 w-64 bg-[#1b4332] text-white flex flex-col h-full flex-shrink-0
+        fixed inset-y-0 right-0 md:right-auto md:left-0 z-50 w-64 bg-[#1b4332] text-white flex flex-col h-full flex-shrink-0
         transform transition-[transform,visibility] duration-300 ease-in-out
-        ${isOpen ? "translate-x-0" : "-translate-x-full max-md:invisible"}
+        ${isOpen ? "translate-x-0" : "translate-x-full max-md:invisible"}
         md:relative md:translate-x-0
       `}
       >

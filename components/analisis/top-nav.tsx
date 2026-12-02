@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Menu } from "lucide-react";
 
 /**
- * Analisis header. On phones the only menu button is the ☰ on the left,
+ * Analisis header. On phones the only menu button is the ☰ on the right,
  * which opens the sidebar; the sidebar holds the same links as this bar.
  */
 export default function TopNav({ onMenuClick }: { onMenuClick?: () => void }) {
@@ -25,15 +25,6 @@ export default function TopNav({ onMenuClick }: { onMenuClick?: () => void }) {
     <header className="relative w-full bg-[#1b4332] text-white z-40">
       <div className="flex justify-between items-center px-4 md:px-6 py-2">
         <div className="flex items-center gap-2 md:gap-4">
-          <button
-            type="button"
-            onClick={onMenuClick}
-            className="md:hidden inline-flex items-center justify-center w-11 h-11 -ml-2 text-white"
-            aria-label="Buka menu"
-          >
-            <Menu className="w-7 h-7" aria-hidden="true" />
-          </button>
-
           <Link href="/" className="flex items-center gap-2 md:gap-3 flex-shrink-0">
             <img
               src="/assets/logo-desa-jarak-96.png"
@@ -66,6 +57,15 @@ export default function TopNav({ onMenuClick }: { onMenuClick?: () => void }) {
             KELUAR
           </button>
         </nav>
+
+        <button
+          type="button"
+          onClick={onMenuClick}
+          className="md:hidden inline-flex items-center justify-center w-11 h-11 -mr-2 text-white"
+          aria-label="Buka menu"
+        >
+          <Menu className="w-7 h-7" aria-hidden="true" />
+        </button>
       </div>
     </header>
   );
