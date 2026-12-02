@@ -655,3 +655,26 @@
   font-size: 14px;
   z-index: 50;
 }
+
+/* The buyer form sent with "Nyatakan Minat" */
+.usaha-dashboard-scope .interest-details {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f6faf7;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px 16px;
+}
+
+.usaha-dashboard-scope .interest-details dt {
+  color: #617166;
+  font-size: 12px;
+}
+
+.usaha-dashboard-scope .interest-details dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

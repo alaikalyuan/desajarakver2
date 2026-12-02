@@ -3449,3 +3449,78 @@ body {
   font-weight: 600;
   font-size: 14px;
 }
+
+/* "Nyatakan Minat" on an offer: the buyer form */
+#detailModal .buyer-interest-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid #dce7df;
+    border-radius: 10px;
+    background: #f5f9f6;
+}
+
+#detailModal .buyer-interest-form > strong {
+    color: #174a33;
+    font-size: 14px;
+}
+
+#detailModal .buyer-interest-form > p {
+    margin: 0;
+    color: #617166;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+#detailModal .buyer-interest-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#detailModal .buyer-interest-form label span {
+    color: #174a33;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#detailModal .buyer-interest-form input,
+#detailModal .buyer-interest-form textarea {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid #c9d8cd;
+    border-radius: 8px;
+    background: #fff;
+    color: #1f2d24;
+    font: inherit;
+    font-size: 14px;
+}
+
+#detailModal .buyer-interest-form textarea {
+    resize: vertical;
+}
+
+#detailModal .buyer-interest-form input:focus-visible,
+#detailModal .buyer-interest-form textarea:focus-visible {
+    outline: 2px solid #2d6a4f;
+    outline-offset: 1px;
+    border-color: #2d6a4f;
+}
+
+#detailModal .buyer-interest-form [aria-invalid="true"] {
+    border-color: #a52d2a;
+}
+
+#detailModal .buyer-interest-form .card-button {
+    min-height: 44px;
+}
+
+#detailModal .buyer-interest-sent {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #e4f1e8;
+    color: #174a33;
+    font-weight: 600;
+}

@@ -1,6 +1,7 @@
 import { formatNumber, formatRupiah, parseDecimal, parseIndonesianDate } from "@/lib/format";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { productImage } from "@/lib/product-images";
 import {
   type EntryStatus,
   normalizeOwnerType,
@@ -95,6 +96,14 @@ export interface DirectoryOfferItem {
 
 const DEFAULT_REQUEST_IMAGE = "/assets/Images/Gambar Padi Beras Desa Jarak.jpg";
 const DEFAULT_OFFER_IMAGE = "/assets/Images/Gambar Jagung Desa Jarak.jpg";
+
+/** A photo the owner uploaded, else the stock photo for the product, else "". */
+function formListingImage(photoUrl: string, rawData: Record<string, unknown>): string {
+  const preview = str(rawData.photoPreview).trim();
+  if (photoUrl) return photoUrl;
+  if (preview && !preview.startsWith("data:")) return normalizeAssetUrl(preview, "");
+  return productImage(str(rawData.productType));
+}
 
 export function normalizeAssetUrl(rawUrl?: string | null, fallback = DEFAULT_REQUEST_IMAGE): string {
   if (!rawUrl) return fallback;
@@ -420,9 +429,7 @@ export function mapRowToDirectoryRequest(row: Record<string, unknown>): Director
     status: "Baru",
     deadline: String(rawData.neededDate || "Fleksibel"),
     deadlineDate: parseIndonesianDate(String(rawData.neededDate || "")),
-    image:
-      photoUrl ||
-      normalizeAssetUrl(String(rawData.photoPreview || ""), DEFAULT_REQUEST_IMAGE),
+    image: formListingImage(photoUrl, rawData) || DEFAULT_REQUEST_IMAGE,
     location: String(rawData.location || "Kediri"),
     requestedQuantity: reqNum,
     fulfilledQuantity: 0,
@@ -497,9 +504,7 @@ export function mapRowToDirectoryOffer(row: Record<string, unknown>): DirectoryO
     offerDate: formatIndonesianDate(row.created_at),
     coverageKey: "jawa_timur",
     status: "Aktif",
-    image:
-      photoUrl ||
-      normalizeAssetUrl(String(rawData.photoPreview || ""), DEFAULT_OFFER_IMAGE),
+    image: formListingImage(photoUrl, rawData),
     location: String(rawData.location || "Desa Jarak, Plosoklaten"),
     farmers: readProviders(rawData.providers).map((p) => ({
       name: p.name,
@@ -931,12 +936,21 @@ export function closeListing(listingId: string) {
  * Records "Nyatakan Minat" and returns the listing's contact JSON (2.9, D2).
  * The database limits this to 10 new listings per user per 24 hours.
  */
-export function expressInterest(listingId: string) {
+export function expressInterest(listingId: string, details?: InterestDetails) {
   return callRpc<Record<string, unknown>>(
     "express_interest",
-    { p_listing_id: listingId },
+    details ? { p_listing_id: listingId, p_details: details } : { p_listing_id: listingId },
     "Minat gagal dicatat."
   );
+}
+
+/** The short buyer form filled in when expressing interest in an offer. */
+export interface InterestDetails {
+  buyerName?: string;
+  quantity?: string;
+  neededDate?: string;
+  deliveryLocation?: string;
+  note?: string;
 }
 
 export interface ListingInterest {
@@ -944,6 +958,7 @@ export interface ListingInterest {
   name: string;
   phone: string;
   createdAt: string;
+  details: InterestDetails;
 }
 
 /** Everyone who pressed "Nyatakan Minat" on the caller's listings. */
@@ -957,6 +972,10 @@ export async function getMyListingInterests(
     name: String(row.business_name || row.full_name || "Pengguna"),
     phone: String(row.phone || ""),
     createdAt: String(row.created_at || ""),
+    details:
+      row.details && typeof row.details === "object"
+        ? (row.details as InterestDetails)
+        : {},
   }));
 }
 

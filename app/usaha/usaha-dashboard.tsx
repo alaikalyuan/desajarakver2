@@ -6,7 +6,35 @@ import { useRouter } from "next/navigation";
 import { BarChart3, PlusCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatTimestamp, type FormEntry } from "@/lib/forms/form-flow";
-import { closeListing, deleteDraft, type ListingInterest } from "@/lib/listings";
+import { formatTanggal } from "@/lib/format";
+import {
+  closeListing,
+  deleteDraft,
+  type InterestDetails,
+  type ListingInterest,
+} from "@/lib/listings";
+
+/** What the buyer wrote in the interest form, if anything. */
+function InterestDetailsList({ details }: { details: InterestDetails }) {
+  const rows = [
+    ["Pembeli", details.buyerName],
+    ["Jumlah", details.quantity],
+    ["Dibutuhkan", details.neededDate ? formatTanggal(details.neededDate) : ""],
+    ["Lokasi kirim", details.deliveryLocation],
+    ["Catatan", details.note],
+  ].filter(([, value]) => value);
+  if (rows.length === 0) return null;
+  return (
+    <dl className="interest-details">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 import { fetchUsahaDashboard, type UsahaDashboardData } from "@/lib/dashboard-data";
 import { whatsAppUrl } from "@/lib/contact";
 import { UserMenu } from "@/components/user-menu";
@@ -487,6 +515,7 @@ export function UsahaDashboard({
                                       ) : (
                                         <span>Nomor HP belum dicantumkan</span>
                                       )}
+                                      <InterestDetailsList details={person.details} />
                                     </li>
                                   ))}
                                 </ul>
