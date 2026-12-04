@@ -26,6 +26,19 @@ Alamat email penerima tidak pernah dikirim ke browser. Kegagalan pengiriman emai
 | Penawaran dikirim ke permintaan | Pemilik permintaan | `penawaran-masuk` |
 | Penawaran diterima | Pemilik penawaran | `penawaran-diterima` |
 | Penawaran ditolak | Pemilik penawaran | `penawaran-ditolak` |
+| Pesan chat belum dibaca lebih dari 10 menit | Lawan bicara di chat | `pesan-baru` |
+
+### Email pesan chat
+
+Email chat tidak dipicu langsung oleh setiap pesan. Job `pg_cron` bernama `chat-unread-emails` berjalan tiap 5 menit dan memanggil `private.enqueue_chat_emails()` (migrasi `20261204153954_chat_email_notifications.sql`, diterapkan 4 Des 2026). Aturannya:
+
+- Email dikirim kalau pesan tertua yang belum dibaca sudah lebih dari **10 menit**. Jadi dalam praktiknya email tiba 10–15 menit setelah pesan masuk.
+- **Satu email untuk satu rangkaian pesan yang belum dibaca.** Kalau penerima membuka chat lalu ada pesan baru lagi, itu dihitung rangkaian baru.
+- Paling banyak **1 email per percakapan per jam** untuk penerima yang sama.
+- Pesan yang lebih lama dari 3 hari diabaikan.
+- Pengaturan berhenti berlangganan juga berlaku untuk email chat.
+
+Isi emailnya: nama pengirim, judul listing, jumlah pesan yang belum dibaca, potongan pesan terakhir (maksimal 140 karakter), dan tombol **Balas Pesan** ke `/pesan/<id>`.
 
 Isi dan desain email diubah di **Resend → Templates**, lalu klik **Publish**. Kode tidak perlu diubah selama nama variabel tetap sama.
 

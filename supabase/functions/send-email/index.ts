@@ -1,5 +1,8 @@
 // Drains private.notification_outbox and sends each row as a Resend template.
 //
+// Kinds: interest_offer, interest_request, offer_received, offer_decided, and
+// new_message (a chat message left unread, queued by pg_cron).
+//
 // Called by pg_net right after a transaction queues an email, and by a pg_cron
 // sweep every 5 minutes. The request body is ignored: recipients and content
 // come only from the outbox, so a forged call can at most send what is already
@@ -38,7 +41,7 @@ const supabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", secretKey(), {
 
 type OutboxRow = {
   id: number;
-  kind: "interest_offer" | "interest_request" | "offer_received" | "offer_decided";
+  kind: "interest_offer" | "interest_request" | "offer_received" | "offer_decided" | "new_message";
   payload: Record<string, unknown>;
   attempts: number;
   email: string | null;
@@ -60,6 +63,10 @@ function esc(value: unknown, fallback = "-"): string {
   if (!text) return fallback;
   return text.slice(0, 300).replaceAll("<", "‹").replaceAll(">", "›");
 }
+
+// Conversation ids come from the database, but they go into a URL: accept a
+// UUID only.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function dashboardFor(kind: OutboxRow["kind"]): string {
   // Offer owners are "usaha"/"bumdes" and use /usaha; request owners are "mitra".
@@ -123,6 +130,22 @@ function buildEmail(row: OutboxRow, unsubscribeUrl: string): Email {
       return p.decision === "accepted"
         ? { template: "penawaran-diterima", variables: { ...shared, DASHBOARD_URL: common.DASHBOARD_URL } }
         : { template: "penawaran-ditolak", variables: { ...shared, DIRECTORY_URL: `${SITE_URL}/direktori` } };
+    }
+    case "new_message": {
+      const conversationId = String(p.conversation_id ?? "");
+      const unread = Number(p.unread ?? 1);
+      return {
+        template: "pesan-baru",
+        variables: {
+          RECIPIENT_NAME: common.RECIPIENT_NAME,
+          STOP_URL: common.STOP_URL,
+          SENDER_NAME: esc(p.sender_name, "Seorang pengguna"),
+          LISTING_TITLE: esc(p.listing_title, "listing Anda"),
+          UNREAD_TEXT: `${Number.isFinite(unread) && unread > 1 ? unread : 1} pesan belum dibaca`,
+          MESSAGE_PREVIEW: esc(p.preview),
+          CHAT_URL: UUID_RE.test(conversationId) ? `${SITE_URL}/pesan/${conversationId}` : `${SITE_URL}/pesan`,
+        },
+      };
     }
   }
 }
