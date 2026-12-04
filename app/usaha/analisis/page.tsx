@@ -70,7 +70,7 @@ const MONTH_NAMES = [
 ];
 
 const FILTER_SELECT_CLASS =
-  "min-h-11 text-sm border border-gray-500 rounded-md px-2 py-1 bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#1b4332] cursor-pointer max-w-[140px]";
+  "min-h-11 text-base md:text-sm border border-gray-500 rounded-md px-2 py-1 bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#1b4332] cursor-pointer max-w-[140px]";
 
 const EMPTY_HPP: HppItem = { hpp: null, satuan: null };
 
@@ -427,7 +427,7 @@ export default function AnalisisDashboardPage() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-gray-50 overflow-hidden">
+    <div className="flex flex-col h-dvh bg-gray-50 overflow-hidden">
       <TopNav onMenuClick={() => setSidebarOpen(true)} />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />

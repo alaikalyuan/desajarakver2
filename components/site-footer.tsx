@@ -5,12 +5,18 @@ import { usePathname } from "next/navigation";
 import { HELP_WHATSAPP, helpWhatsAppUrl } from "@/lib/contact";
 
 /**
- * Footer for the public pages. The dashboards (/mitra, /usaha) are full-screen
- * work areas with their own help links, so it is left off there.
+ * Footer for the public pages. The dashboards (/mitra, /usaha) and chat
+ * (/pesan) are full-screen work areas with their own layout, so it is left off there.
  */
 export function SiteFooter() {
   const pathname = usePathname() || "/";
-  if (pathname.startsWith("/mitra") || pathname.startsWith("/usaha")) return null;
+  if (
+    pathname.startsWith("/mitra") ||
+    pathname.startsWith("/usaha") ||
+    pathname.startsWith("/pesan")
+  ) {
+    return null;
+  }
 
   const helpUrl = helpWhatsAppUrl("Halo Kantor Desa Jarak, saya butuh bantuan tentang JARAK CONNECT.");
 

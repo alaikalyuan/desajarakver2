@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -16,8 +16,8 @@ import {
   X,
 } from "lucide-react";
 import { Navbar } from "@/components/navbar";
-import { createClient } from "@/lib/supabase/client";
 import { cleanPassword, dashboardUrl, type UserRole } from "@/lib/auth";
+import { clearBrowserUserProfileCache } from "@/lib/supabase/client-profile";
 import "./login.css";
 
 function pesanErrorLogin(error: { code?: string; message?: string } | null) {
@@ -42,32 +42,86 @@ function pesanErrorLogin(error: { code?: string; message?: string } | null) {
   return "Gagal masuk. Periksa kembali email dan kata sandi Anda.";
 }
 
-function LoginContent() {
-  const router = useRouter();
+function LoginCallbackNotice({
+  dismissed,
+  onDismiss,
+  onOAuthFailed,
+}: {
+  dismissed: boolean;
+  onDismiss: () => void;
+  onOAuthFailed: (message: string) => void;
+}) {
   const searchParams = useSearchParams();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [emailError, setEmailError] = useState("");
   // Errors handed back by the Google sign-in callback (?error=...).
   const callbackError = searchParams.get("error");
   const googleNotRegistered =
     callbackError === "google_not_registered" ||
-    /Database error saving new user/i.test(searchParams.get("error_description") || "");
-  const [passwordError, setPasswordError] = useState(() =>
-    callbackError === "oauth_failed" ? "Gagal masuk dengan Google. Silakan coba lagi." : ""
+    /Database error saving new user/i.test(
+      searchParams.get("error_description") || ""
+    );
+
+  useEffect(() => {
+    if (callbackError === "oauth_failed") {
+      onOAuthFailed("Gagal masuk dengan Google. Silakan coba lagi.");
+    }
+  }, [callbackError, onOAuthFailed]);
+
+  if (!googleNotRegistered || dismissed) {
+    return null;
+  }
+
+  return (
+    <div
+      className="login-banner"
+      id="googleNotRegisteredBanner"
+      role="alert"
+    >
+      <span className="login-banner-icon" aria-hidden="true">
+        <AlertCircle size={18} />
+      </span>
+      <div className="login-banner-text">
+        <strong>Akun Google ini belum terdaftar</strong>
+        <p>
+          Daftar terlebih dahulu dengan email yang sama, lalu masuk kembali
+          dengan Google.
+        </p>
+        <Link href="/daftar">Daftar sekarang</Link>
+      </div>
+      <button
+        type="button"
+        className="login-banner-close"
+        id="googleBannerClose"
+        aria-label="Tutup pemberitahuan"
+        onClick={onDismiss}
+      >
+        <X size={16} />
+      </button>
+    </div>
   );
+}
+
+function LoginContent() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [emailError, setEmailError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
   const [infoMessage, setInfoMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(false);
-  const showGoogleBanner = googleNotRegistered && !bannerDismissed;
+
+  const handleOAuthFailed = useCallback((message: string) => {
+    setPasswordError((prev) => prev || message);
+  }, []);
 
   function getPostLoginRedirect(role: UserRole): string {
-    const next = searchParams.get("next");
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get("next");
     if (next && next.startsWith("/") && !next.startsWith("//")) {
       const targetUrl = new URL(next, window.location.origin);
-      searchParams.forEach((value, key) => {
+      params.forEach((value, key) => {
         if (
           key !== "next" &&
           key !== "error" &&
@@ -116,6 +170,7 @@ function LoginContent() {
     }
 
     setLoading(true);
+    const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
 
     try {
@@ -145,6 +200,7 @@ function LoginContent() {
         return;
       }
 
+      clearBrowserUserProfileCache();
       const destination = getPostLoginRedirect(profile.role as UserRole);
       router.push(destination);
       router.refresh();
@@ -173,6 +229,7 @@ function LoginContent() {
       return;
     }
 
+    const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
     const redirectTo = `${window.location.origin}/reset-password`;
     const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
@@ -199,14 +256,16 @@ function LoginContent() {
     setPasswordError("");
     setGoogleLoading(true);
 
+    const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
     const callbackUrl = new URL("/auth/callback", window.location.origin);
 
-    const next = searchParams.get("next");
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get("next");
     if (next) {
       callbackUrl.searchParams.set("next", next);
     }
-    searchParams.forEach((value, key) => {
+    params.forEach((value, key) => {
       if (
         key !== "next" &&
         key !== "error" &&
@@ -299,34 +358,13 @@ function LoginContent() {
               <p>Masuk dengan email dan kata sandi yang Anda pakai saat mendaftar.</p>
             </div>
 
-            {showGoogleBanner && (
-              <div
-                className="login-banner"
-                id="googleNotRegisteredBanner"
-                role="alert"
-              >
-                <span className="login-banner-icon" aria-hidden="true">
-                  <AlertCircle size={18} />
-                </span>
-                <div className="login-banner-text">
-                  <strong>Akun Google ini belum terdaftar</strong>
-                  <p>
-                    Daftar terlebih dahulu dengan email yang sama, lalu masuk
-                    kembali dengan Google.
-                  </p>
-                  <Link href="/daftar">Daftar sekarang</Link>
-                </div>
-                <button
-                  type="button"
-                  className="login-banner-close"
-                  id="googleBannerClose"
-                  aria-label="Tutup pemberitahuan"
-                  onClick={() => setBannerDismissed(true)}
-                >
-                  <X size={16} />
-                </button>
-              </div>
-            )}
+            <Suspense fallback={null}>
+              <LoginCallbackNotice
+                dismissed={bannerDismissed}
+                onDismiss={() => setBannerDismissed(true)}
+                onOAuthFailed={handleOAuthFailed}
+              />
+            </Suspense>
 
             <form id="loginForm" onSubmit={handleSubmit} noValidate>
 
@@ -491,19 +529,7 @@ export default function MasukPage() {
   return (
     <>
       <Navbar />
-      <Suspense
-        fallback={
-          <main className="login-page">
-            <div className="login-container single-column">
-              <section className="login-form-section">
-                <p>Memuat halaman masuk...</p>
-              </section>
-            </div>
-          </main>
-        }
-      >
-        <LoginContent />
-      </Suspense>
+      <LoginContent />
     </>
   );
 }

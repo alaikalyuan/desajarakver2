@@ -1,5 +1,3 @@
-import "./direktori-usaha.css";
-
 export default function DirektoriLoading() {
   return (
     <div className="dashboard-skeleton" role="status" aria-live="polite">

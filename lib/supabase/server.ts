@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./client";
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config";
 import type { UserProfile, UserRole } from "@/lib/auth";
 
 export async function createServerSupabaseClient() {
