@@ -6,7 +6,7 @@
   --muted: #5c6b61;
   --border: #e6ece7;
   --background: #f7f9f7;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--background);
   color: var(--text);
   font-size: 14px;
@@ -43,7 +43,7 @@
   color: var(--text);
 }
 
-.usaha-dashboard-scope .topbar .messages-link:hover {
+.usaha-dashboard-scope .topbar .messages-link:active {
   background: var(--green-light);
 }
 
@@ -52,8 +52,11 @@
   color: var(--text);
 }
 
-.usaha-dashboard-scope .topbar .user-profile-btn:hover,
 .usaha-dashboard-scope .topbar .user-avatar {
+  background: var(--green-light);
+}
+
+.usaha-dashboard-scope .topbar .user-profile-btn:active {
   background: var(--green-light);
 }
 
@@ -63,7 +66,7 @@
 
 .usaha-dashboard-scope .layout {
   display: flex;
-  min-height: calc(100vh - 76px);
+  min-height: calc(100dvh - 76px);
 }
 
 .usaha-dashboard-scope .sidebar {
@@ -87,6 +90,7 @@
 
 .usaha-dashboard-scope .menu-item {
   width: 100%;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -98,12 +102,12 @@
   text-align: left;
   border-radius: 9px;
   cursor: pointer;
-  transition: 0.2s;
+  transition: background-color 0.15s ease, color 0.15s ease;
   text-decoration: none;
   font-weight: 500;
 }
 
-.usaha-dashboard-scope .menu-item:hover {
+.usaha-dashboard-scope .menu-item:active {
   background: #f4f8f4;
   color: var(--green);
 }
@@ -133,6 +137,9 @@
 }
 
 .usaha-dashboard-scope .back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--green);
   text-decoration: none;
   font-weight: 600;
@@ -140,6 +147,7 @@
 }
 
 .usaha-dashboard-scope .logout-btn {
+  min-height: 44px;
   border: 1px solid #f2c6c3;
   background: #fff5f5;
   color: #a42d29;
@@ -205,6 +213,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
   padding: 11px 16px;
   border-radius: 8px;
   background: var(--green);
@@ -215,7 +224,7 @@
   border: 1px solid var(--green);
 }
 
-.usaha-dashboard-scope .btn-green:hover {
+.usaha-dashboard-scope .btn-green:active {
   background: var(--green-dark);
 }
 
@@ -223,6 +232,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
   padding: 11px 16px;
   border-radius: 8px;
   background: white;
@@ -233,7 +243,7 @@
   border: 1px solid #b8d8c1;
 }
 
-.usaha-dashboard-scope .btn-outline-green:hover {
+.usaha-dashboard-scope .btn-outline-green:active {
   background: var(--green-light);
 }
 
@@ -343,7 +353,7 @@
 
 .usaha-dashboard-scope .toolbar input,
 .usaha-dashboard-scope .toolbar select {
-  min-height: 42px;
+  min-height: 44px;
   border: 1px solid #dfe6e0;
   border-radius: 8px;
   background: white;
@@ -432,19 +442,22 @@
 }
 
 .usaha-dashboard-scope .action-btn {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: 7px 11px;
   border: 1px solid #cfe2d3;
   border-radius: 6px;
   background: white;
   color: var(--green-dark);
+  font: inherit;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   text-decoration: none;
 }
 
-.usaha-dashboard-scope .action-btn:hover {
+.usaha-dashboard-scope .action-btn:active {
   background: var(--green-light);
 }
 
@@ -459,18 +472,6 @@
   font-size: 12px;
   line-height: 1.6;
   margin-top: 18px;
-}
-
-.usaha-dashboard-scope .toast {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  background: #234f34;
-  color: white;
-  padding: 13px 18px;
-  border-radius: 9px;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.18);
-  z-index: 50;
 }
 
 @media (max-width: 1100px) {
@@ -525,6 +526,11 @@
   .usaha-dashboard-scope .toolbar {
     flex-direction: column;
   }
+  .usaha-dashboard-scope .toolbar input,
+  .usaha-dashboard-scope .toolbar select {
+    font-size: 16px;
+    min-height: 44px;
+  }
   .usaha-dashboard-scope .content-card {
     padding: 16px 12px;
   }
@@ -544,7 +550,7 @@
     font-size: 22px;
   }
   .usaha-dashboard-scope .action-btn {
-    padding: 0 14px;
+    padding: 8px 14px;
   }
 }
 
@@ -571,22 +577,13 @@
   gap: 8px;
 }
 
-.usaha-dashboard-scope .action-btn {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 .usaha-dashboard-scope .action-btn.primary {
   background: var(--green);
   border-color: var(--green);
   color: white;
 }
 
-.usaha-dashboard-scope .action-btn.primary:hover {
+.usaha-dashboard-scope .action-btn.primary:active {
   background: var(--green-dark);
 }
 
@@ -595,7 +592,7 @@
   color: #9b2626;
 }
 
-.usaha-dashboard-scope .action-btn.danger:hover {
+.usaha-dashboard-scope .action-btn.danger:active {
   background: #fdeaea;
 }
 
@@ -653,7 +650,7 @@
 .usaha-dashboard-scope .toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   max-width: calc(100vw - 32px);
   padding: 12px 18px;
@@ -685,4 +682,39 @@
   margin: 2px 0 0;
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .usaha-dashboard-scope .topbar .messages-link:hover {
+    background: var(--green-light);
+  }
+
+  .usaha-dashboard-scope .topbar .user-profile-btn:hover {
+    background: var(--green-light);
+  }
+
+  .usaha-dashboard-scope .menu-item:hover {
+    background: #f4f8f4;
+    color: var(--green);
+  }
+
+  .usaha-dashboard-scope .btn-green:hover {
+    background: var(--green-dark);
+  }
+
+  .usaha-dashboard-scope .btn-outline-green:hover {
+    background: var(--green-light);
+  }
+
+  .usaha-dashboard-scope .action-btn:hover {
+    background: var(--green-light);
+  }
+
+  .usaha-dashboard-scope .action-btn.primary:hover {
+    background: var(--green-dark);
+  }
+
+  .usaha-dashboard-scope .action-btn.danger:hover {
+    background: #fdeaea;
+  }
 }

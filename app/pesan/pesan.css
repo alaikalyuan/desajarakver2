@@ -59,6 +59,7 @@
   margin: 0;
   padding: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
 }
 
@@ -71,8 +72,8 @@
   text-decoration: none;
 }
 
-.pesan-item:hover {
-  background: #f0f7f2;
+.pesan-item:active {
+  background: #e8f3ec;
 }
 
 .pesan-item.active {
@@ -222,7 +223,7 @@
   color: #0f2d1f;
 }
 
-.pesan-back:hover {
+.pesan-back:active {
   background: #f0f7f2;
 }
 
@@ -261,6 +262,7 @@
   min-height: 0;
   padding: 16px 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: #f4f6f5;
 }
 
@@ -311,7 +313,7 @@
 }
 
 .pesan-composer {
-  padding: 12px 16px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid #dfe7e2;
   background: #ffffff;
 }
@@ -330,7 +332,7 @@
   border: 1px solid #c9d6ce;
   border-radius: 10px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
   resize: vertical;
   box-sizing: border-box;
@@ -354,10 +356,12 @@
   background: #2d6a4f;
   color: #ffffff;
   cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
 }
 
-.pesan-send:hover:not(:disabled) {
+.pesan-send:active:not(:disabled) {
   background: #214f39;
+  transform: scale(0.96);
 }
 
 .pesan-send:disabled {
@@ -374,12 +378,12 @@
 /* Phones: the list, or the open chat, fills the screen. */
 @media (max-width: 760px) {
   .pesan-page {
-    padding: 80px 0 0;
+    padding: 76px 0 0;
   }
 
   .pesan-shell {
     grid-template-columns: minmax(0, 1fr);
-    height: calc(100dvh - 80px);
+    height: calc(100dvh - 76px);
     min-height: 0;
     border: none;
     border-radius: 0;
@@ -408,5 +412,19 @@
 
   .pesan-bubble {
     max-width: 85%;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pesan-item:hover {
+    background: #f0f7f2;
+  }
+
+  .pesan-back:hover {
+    background: #f0f7f2;
+  }
+
+  .pesan-send:hover:not(:disabled) {
+    background: #214f39;
   }
 }

@@ -5,7 +5,7 @@
   --muted: #65788a;
   --line: #dfe9ed;
   --bg: #f4f8f8;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--bg);
   color: var(--ink);
 }
@@ -99,12 +99,12 @@
   text-transform: uppercase;
   white-space: nowrap;
   text-decoration: none;
-  transition: background 0.2s, color 0.2s;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.mitra-dashboard-scope .topbar .topnav a:hover {
+.mitra-dashboard-scope .topbar .topnav a:active {
   color: #ffffff;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .mitra-dashboard-scope .heading-actions {
@@ -145,6 +145,7 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
+  min-height: 44px;
   padding: 12px 14px;
   border: 0;
   border-radius: 8px;
@@ -156,9 +157,9 @@
   text-decoration: none;
 }
 
-.mitra-dashboard-scope .sidebar nav button:hover,
-.mitra-dashboard-scope .sidebar nav a:hover,
-.mitra-dashboard-scope .sidebar > button:hover {
+.mitra-dashboard-scope .sidebar nav button:active,
+.mitra-dashboard-scope .sidebar nav a:active,
+.mitra-dashboard-scope .sidebar > button:active {
   background: #f0f8f5;
 }
 
@@ -238,7 +239,7 @@
   text-decoration: none;
 }
 
-.mitra-dashboard-scope .outline:hover {
+.mitra-dashboard-scope .outline:active {
   background: #e7f6f0;
 }
 
@@ -248,7 +249,7 @@
   color: white;
 }
 
-.mitra-dashboard-scope .primary:hover {
+.mitra-dashboard-scope .primary:active {
   background: var(--dark);
 }
 
@@ -352,6 +353,11 @@
 }
 
 .mitra-dashboard-scope .search button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   border: 0;
   background: none;
   font-size: 18px;
@@ -378,7 +384,7 @@
 .mitra-dashboard-scope .filters select {
   display: block;
   margin-top: 5px;
-  min-height: 39px;
+  min-height: 44px;
   min-width: 170px;
   border: 1px solid var(--line);
   border-radius: 7px;
@@ -388,6 +394,9 @@
 }
 
 .mitra-dashboard-scope .linkbutton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   border: 0;
   background: none;
   color: var(--green);
@@ -432,10 +441,6 @@
 .mitra-dashboard-scope td:first-child {
   padding-left: 20px;
   color: #55636e;
-}
-
-.mitra-dashboard-scope tbody tr:hover {
-  background: #f8fcfb;
 }
 
 .mitra-dashboard-scope .person {
@@ -511,7 +516,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
+  min-height: 44px;
   padding: 7px 12px;
   background: white;
   border: 1px solid #a8d8c7;
@@ -521,7 +526,7 @@
   font-weight: 800;
 }
 
-.mitra-dashboard-scope .detail-button:hover {
+.mitra-dashboard-scope .detail-button:active {
   background: #e4f5ef;
 }
 
@@ -641,7 +646,7 @@
 .mitra-dashboard-scope .toast {
   position: fixed;
   right: 20px;
-  bottom: 20px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   padding: 14px 18px;
   border-radius: 8px;
   background: #173c34;
@@ -775,6 +780,14 @@
   }
 }
 
+@media (max-width: 768px) {
+  .mitra-dashboard-scope .search input,
+  .mitra-dashboard-scope .filters select {
+    font-size: 16px;
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 767px) {
   .mitra-dashboard-scope .person-icon {
     display: none;
@@ -795,7 +808,7 @@
 
 @media (max-width: 560px) {
   .mitra-dashboard-scope .expanded-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -806,19 +819,49 @@
   gap: 8px;
 }
 
-.mitra-dashboard-scope .detail-button {
-  min-height: 44px;
-}
-
 .mitra-dashboard-scope .outline.danger,
 .mitra-dashboard-scope .detail-button.danger {
   border-color: #e6b3b0;
   color: #a52d2a;
 }
 
-.mitra-dashboard-scope .outline.danger:hover,
-.mitra-dashboard-scope .detail-button.danger:hover {
+.mitra-dashboard-scope .outline.danger:active,
+.mitra-dashboard-scope .detail-button.danger:active {
   background: #ffe4e2;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mitra-dashboard-scope .topbar .topnav a:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .mitra-dashboard-scope .sidebar nav button:hover,
+  .mitra-dashboard-scope .sidebar nav a:hover,
+  .mitra-dashboard-scope .sidebar > button:hover {
+    background: #f0f8f5;
+  }
+
+  .mitra-dashboard-scope .outline:hover {
+    background: #e7f6f0;
+  }
+
+  .mitra-dashboard-scope .primary:hover {
+    background: var(--dark);
+  }
+
+  .mitra-dashboard-scope tbody tr:hover {
+    background: #f8fcfb;
+  }
+
+  .mitra-dashboard-scope .detail-button:hover {
+    background: #e4f5ef;
+  }
+
+  .mitra-dashboard-scope .outline.danger:hover,
+  .mitra-dashboard-scope .detail-button.danger:hover {
+    background: #ffe4e2;
+  }
 }
 
 .mitra-dashboard-scope button:disabled {

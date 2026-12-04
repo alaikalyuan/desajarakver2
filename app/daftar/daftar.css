@@ -1,5 +1,5 @@
 .register-page {
-  min-height: 100vh;
+  min-height: 100dvh;
   background: #f3f7f6;
   color: #10343a;
   padding: 100px 20px 50px;
@@ -13,7 +13,7 @@
   width: 100%;
   max-width: 1064px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   background: white;
   border-radius: 10px;
   overflow: hidden;
@@ -143,7 +143,7 @@
   gap: 12px;
   font-family: inherit;
   text-align: left;
-  transition: 0.2s;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .register-form-section .account-option-text strong {
@@ -241,7 +241,7 @@
 
 .register-form-section .two-columns {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -266,13 +266,17 @@
 }
 
 .register-form-section .signin a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
   color: #007653;
   text-decoration: none;
   font-weight: 700;
   margin-left: 4px;
 }
 
-.register-form-section .signin a:hover {
+.register-form-section .signin a:active {
   text-decoration: underline;
 }
 
@@ -287,11 +291,12 @@
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.2s;
+  transition: background-color 0.15s ease, transform 0.1s ease;
 }
 
-.register-form-section .register-button:hover:not(:disabled) {
+.register-form-section .register-button:active:not(:disabled) {
   background: #00583f;
+  transform: scale(0.98);
 }
 
 .register-form-section .register-button:disabled {
@@ -326,6 +331,14 @@
 
 .register-form-section .register-info strong {
   color: #174c43;
+}
+
+.register-form-section .register-info a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #007653;
+  font-weight: 700;
 }
 
 .register-form-section .message {
@@ -401,7 +414,7 @@
 
 @media (max-width: 480px) {
   .register-form-section .two-columns {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
 }
@@ -409,4 +422,15 @@
 .turnstile-box {
   min-height: 65px;
   margin: 12px 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .register-form-section .signin a:hover,
+  .register-form-section .register-info a:hover {
+    text-decoration: underline;
+  }
+
+  .register-form-section .register-button:hover:not(:disabled) {
+    background: #00583f;
+  }
 }

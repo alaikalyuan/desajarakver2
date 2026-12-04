@@ -9,7 +9,7 @@
 }
 
 .login-page {
-  min-height: 100vh;
+  min-height: 100dvh;
   background: #f5f8f7;
   display: flex;
   align-items: flex-start;
@@ -22,7 +22,7 @@
   width: min(1100px, 100%);
   min-height: 610px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   background: white;
   border-radius: 10px;
   overflow: hidden;
@@ -185,7 +185,7 @@
 
 .account-options {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -202,7 +202,7 @@
   gap: 6px;
   cursor: pointer;
   font-family: inherit;
-  transition: 0.2s;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .account-option svg {
@@ -216,7 +216,7 @@
   font-weight: 600;
 }
 
-.account-option:hover {
+.account-option:active {
   border-color: #006b52;
   background: #f1f9f6;
 }
@@ -257,7 +257,7 @@
   cursor: pointer;
 }
 
-.password-label button.forgot-link:hover {
+.password-label button.forgot-link:active {
   text-decoration: underline;
 }
 
@@ -275,7 +275,7 @@
   font-family: inherit;
   font-size: 16px;
   color: #263b4d;
-  transition: 0.2s;
+  transition: border-color 0.15s ease;
   background: #ffffff;
 }
 
@@ -350,12 +350,13 @@
   font-weight: 600;
   cursor: pointer;
   position: relative;
-  transition: 0.2s;
+  transition: background-color 0.15s ease, transform 0.1s ease;
   margin-top: 4px;
 }
 
-.login-button:hover:not(:disabled) {
+.login-button:active:not(:disabled) {
   background: var(--dark-green);
+  transform: scale(0.98);
 }
 
 .login-button:disabled {
@@ -394,19 +395,28 @@
 }
 
 .login-banner-text a {
-  display: inline-block;
-  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 2px;
   color: var(--primary-green);
   font-weight: 600;
   text-decoration: underline;
 }
 
 .login-banner-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px -10px 0 0;
   border: none;
   background: none;
   color: #6b4200;
   cursor: pointer;
-  padding: 2px 4px;
+  padding: 0;
+  flex-shrink: 0;
 }
 
 .login-divider {
@@ -441,12 +451,12 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: 0.2s;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
 
-.google-button:hover:not(:disabled) {
+.google-button:active:not(:disabled) {
   background: #f8fafc;
-  border-color: #94a3b8;
+  transform: scale(0.98);
 }
 
 .google-icon {
@@ -463,13 +473,17 @@
 }
 
 .register-text a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
   color: var(--primary-green);
   text-decoration: none;
   font-weight: 600;
   margin-left: 4px;
 }
 
-.register-text a:hover {
+.register-text a:active {
   text-decoration: underline;
 }
 
@@ -544,7 +558,7 @@
   }
 
   .account-options {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .account-option {
@@ -552,5 +566,29 @@
     flex-direction: row;
     justify-content: flex-start;
     padding: 0 15px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .account-option:hover {
+    border-color: #006b52;
+    background: #f1f9f6;
+  }
+
+  .password-label button.forgot-link:hover {
+    text-decoration: underline;
+  }
+
+  .login-button:hover:not(:disabled) {
+    background: var(--dark-green);
+  }
+
+  .google-button:hover:not(:disabled) {
+    background: #f8fafc;
+    border-color: #94a3b8;
+  }
+
+  .register-text a:hover {
+    text-decoration: underline;
   }
 }
