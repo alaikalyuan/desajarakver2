@@ -39,6 +39,14 @@
 }
 
 /* This top bar is white, the shared profile menu is drawn for a dark one. */
+.usaha-dashboard-scope .topbar .messages-link {
+  color: var(--text);
+}
+
+.usaha-dashboard-scope .topbar .messages-link:hover {
+  background: var(--green-light);
+}
+
 .usaha-dashboard-scope .topbar .user-profile-btn,
 .usaha-dashboard-scope .topbar .user-info strong {
   color: var(--text);

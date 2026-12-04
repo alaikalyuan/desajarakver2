@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { dashboardUrl, ROLE_NAMES, type UserRole } from "@/lib/auth";
+import { MessagesLink } from "@/components/messages-link";
 
 interface UserMenuProps {
   name: string;
@@ -39,6 +40,7 @@ export function UserMenu({ name, role, onLogout, onNavigate }: UserMenuProps) {
 
   return (
     <div ref={menuRef} className={`user-menu ${open ? "open" : ""}`}>
+      <MessagesLink onNavigate={onNavigate} />
       <button
         ref={buttonRef}
         type="button"
