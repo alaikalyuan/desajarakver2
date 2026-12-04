@@ -3524,3 +3524,50 @@ body {
     color: #174a33;
     font-weight: 600;
 }
+
+/* Chat button beside "Ajukan Penawaran" / "Nyatakan Minat" */
+#permintaan #requestList .card-actions.has-chat,
+#penawaran #offerList .card-actions.has-chat {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) 44px;
+}
+
+#permintaan #requestList .button-chat,
+#penawaran #offerList .button-chat {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-color: #2d6a4f;
+    background: #ffffff;
+    color: #245d40;
+}
+
+#permintaan #requestList .button-chat:hover:not(:disabled),
+#penawaran #offerList .button-chat:hover:not(:disabled) {
+    background: #edf5f0;
+}
+
+#permintaan #requestList .button-chat:disabled,
+#penawaran #offerList .button-chat:disabled {
+    border-color: #2d6a4f;
+    background: #ffffff;
+    color: #245d40;
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.chat-start-error {
+    margin: 8px 0 0;
+    color: #b42318;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+#detailModal .modal-action button.modal-chat-button {
+    border-color: #2d6a4f;
+    background: #ffffff;
+    color: #245d40;
+}
+
+#detailModal .modal-action button.modal-chat-button:hover:not(:disabled) {
+    background: #edf5f0;
+}

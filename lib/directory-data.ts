@@ -9,7 +9,9 @@ import {
 /** Listings per "Muat lagi" page in the directory. */
 export const DIRECTORY_PAGE_SIZE = 20;
 
-const BASE_COLS = "id, kind, status, reference, format, data, photo_path, created_at";
+// owner_id is already readable on published rows; the directory uses it only
+// to decide whether the chat button can reach anyone.
+const BASE_COLS = "id, owner_id, kind, status, reference, format, data, photo_path, created_at";
 
 export interface DirectoryPage<T> {
   items: T[];

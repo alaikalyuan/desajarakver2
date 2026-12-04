@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MessageCircle } from "lucide-react";
 import type { UserProfile } from "@/lib/auth";
 import {
   expressInterest,
@@ -18,6 +18,7 @@ import { DIRECTORY_PAGE_SIZE, fetchDirectoryPage } from "@/lib/directory-data";
 import { createClient } from "@/lib/supabase/client";
 import { todayWIB } from "@/lib/format";
 import { telUrl, whatsAppUrl } from "@/lib/contact";
+import { startConversation } from "@/lib/chat";
 
 // Opening one filter section closes the others, so the panel stays short.
 const REQ_SECTIONS_CLOSED = { jenis: false, status: false, location: false };
@@ -877,7 +878,7 @@ export function DirektoriClient({
       const { data: row } = await supabase
         .from("listings")
         .select(
-          "id, kind, status, reference, format, data, photo_path, created_at, listing_contacts(contact)"
+          "id, owner_id, kind, status, reference, format, data, photo_path, created_at, listing_contacts(contact)"
         )
         .eq("id", listingId)
         .maybeSingle();
@@ -902,6 +903,58 @@ export function DirektoriClient({
     } finally {
       setInterestBusyId(null);
     }
+  }
+
+  // Chat with a listing's owner. Seeded rows have no owner account, and
+  // nobody chats with themselves, so the button is hidden for those.
+  const [chatBusyId, setChatBusyId] = useState<string | null>(null);
+  const [chatError, setChatError] = useState<{ id: string; message: string } | null>(null);
+
+  function canChat(item: { ownerId?: string | null }) {
+    return Boolean(item.ownerId) && item.ownerId !== user?.id;
+  }
+
+  async function handleStartChat(listingId: string) {
+    if (!user) {
+      router.push(`/masuk?next=${encodeURIComponent("/direktori")}`);
+      return;
+    }
+    setChatBusyId(listingId);
+    setChatError(null);
+    try {
+      const conversationId = await startConversation(listingId);
+      router.push(`/pesan/${conversationId}`);
+    } catch (err) {
+      setChatError({
+        id: listingId,
+        message: err instanceof Error ? err.message : "Chat gagal dibuka.",
+      });
+      setChatBusyId(null);
+    }
+  }
+
+  function chatIconButton(item: { id: string; ownerId?: string | null }, ownerLabel: string) {
+    if (!canChat(item)) return null;
+    return (
+      <button
+        type="button"
+        className="card-button button-chat"
+        aria-label={`Chat dengan ${ownerLabel}`}
+        title={user ? `Chat dengan ${ownerLabel}` : "Masuk untuk memulai chat"}
+        disabled={chatBusyId === item.id}
+        onClick={() => handleStartChat(item.id)}
+      >
+        <MessageCircle size={18} aria-hidden="true" />
+      </button>
+    );
+  }
+
+  function chatErrorFor(itemId: string) {
+    return chatError?.id === itemId ? (
+      <p className="chat-start-error" role="alert">
+        {chatError.message}
+      </p>
+    ) : null;
   }
 
   function handleAddOfferClick(requestId?: string) {
@@ -1282,7 +1335,7 @@ export function DirektoriClient({
                       <p>{item.summary}</p>
                     </div>
 
-                    <div className="card-actions">
+                    <div className={`card-actions${canChat(item) ? " has-chat" : ""}`}>
                       <button
                         type="button"
                         className="card-button button-detail"
@@ -1313,7 +1366,9 @@ export function DirektoriClient({
                       >
                         Ajukan Penawaran
                       </button>
+                      {chatIconButton(item, "pembeli")}
                     </div>
+                    {chatErrorFor(item.id)}
                   </article>
                 );
               })
@@ -1722,7 +1777,7 @@ export function DirektoriClient({
                       <p>{item.note || item.summary || "Belum ada catatan tambahan."}</p>
                     </div>
 
-                    <div className="card-actions">
+                    <div className={`card-actions${canChat(item) ? " has-chat" : ""}`}>
                       <button
                         type="button"
                         className="card-button button-detail"
@@ -1752,7 +1807,9 @@ export function DirektoriClient({
                       >
                         Nyatakan Minat
                       </button>
+                      {chatIconButton(item, "penjual")}
                     </div>
+                    {chatErrorFor(item.id)}
                   </article>
                 );
               })}
@@ -1957,6 +2014,17 @@ export function DirektoriClient({
                       </div>
 
                       <div className="modal-action">
+                        {canChat(reqItem) && (
+                          <button
+                            type="button"
+                            className="modal-chat-button"
+                            disabled={chatBusyId === reqItem.id}
+                            onClick={() => handleStartChat(reqItem.id)}
+                          >
+                            <MessageCircle size={18} aria-hidden="true" />
+                            {user ? "Chat Pembeli" : "Masuk untuk Chat"}
+                          </button>
+                        )}
                         <button
                           type="button"
                           className={
@@ -1982,6 +2050,7 @@ export function DirektoriClient({
                           Ajukan Penawaran
                         </button>
                       </div>
+                      {chatErrorFor(reqItem.id)}
                     </>
                   );
                 })()
@@ -2166,6 +2235,21 @@ export function DirektoriClient({
                             "Belum ada catatan tambahan."}
                         </p>
                       </div>
+
+                      {canChat(offerItem) && (
+                        <div className="modal-action">
+                          <button
+                            type="button"
+                            className="modal-chat-button"
+                            disabled={chatBusyId === offerItem.id}
+                            onClick={() => handleStartChat(offerItem.id)}
+                          >
+                            <MessageCircle size={18} aria-hidden="true" />
+                            {user ? "Chat Penjual" : "Masuk untuk Chat"}
+                          </button>
+                        </div>
+                      )}
+                      {chatErrorFor(offerItem.id)}
                     </>
                   );
                 })()

@@ -36,8 +36,9 @@ export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isProtectedMitra = pathname === "/mitra" || pathname.startsWith("/mitra/");
   const isProtectedUsaha = pathname === "/usaha" || pathname.startsWith("/usaha/");
+  const isProtectedPesan = pathname === "/pesan" || pathname.startsWith("/pesan/");
 
-  if ((isProtectedMitra || isProtectedUsaha) && !user) {
+  if ((isProtectedMitra || isProtectedUsaha || isProtectedPesan) && !user) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/masuk";
     loginUrl.search = "";

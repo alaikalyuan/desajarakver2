@@ -23,6 +23,8 @@ const CONTACT_KEYS: (keyof FormData)[] = [
 
 export interface DirectoryRequestItem {
   id: string;
+  /** The listing owner's user id; null for seeded rows without an account. */
+  ownerId?: string | null;
   title: string;
   company: string;
   category: string;
@@ -63,6 +65,8 @@ export interface DirectoryOfferFarmer {
 
 export interface DirectoryOfferItem {
   id: string;
+  /** The listing owner's user id; null for seeded rows without an account. */
+  ownerId?: string | null;
   title: string;
   business: string;
   category: string;
@@ -378,7 +382,16 @@ function mapDirectorySeedOffer(
   };
 }
 
+/** Owner of a listing row, or null for seeded rows (nobody to chat with). */
+function rowOwnerId(row: Record<string, unknown>): string | null {
+  return typeof row.owner_id === "string" && row.owner_id ? row.owner_id : null;
+}
+
 export function mapRowToDirectoryRequest(row: Record<string, unknown>): DirectoryRequestItem {
+  return { ...mapRequestRow(row), ownerId: rowOwnerId(row) };
+}
+
+function mapRequestRow(row: Record<string, unknown>): DirectoryRequestItem {
   const rawData = (row.data as Record<string, unknown>) || {};
   const contactObj = extractContactFromRow(row);
   const photoUrl = row.photo_path ? getStoragePhotoUrl(String(row.photo_path)) : "";
@@ -449,6 +462,10 @@ export function mapRowToDirectoryRequest(row: Record<string, unknown>): Director
 }
 
 export function mapRowToDirectoryOffer(row: Record<string, unknown>): DirectoryOfferItem {
+  return { ...mapOfferRow(row), ownerId: rowOwnerId(row) };
+}
+
+function mapOfferRow(row: Record<string, unknown>): DirectoryOfferItem {
   const rawData = (row.data as Record<string, unknown>) || {};
   const contactObj = extractContactFromRow(row);
   const photoUrl = row.photo_path ? getStoragePhotoUrl(String(row.photo_path)) : "";
