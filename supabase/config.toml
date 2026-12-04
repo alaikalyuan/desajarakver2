@@ -1,0 +1,7 @@
+# Only the settings this repo relies on. The project is linked with
+# `supabase link --project-ref sxhqfrvmdjkpbfoqdnhq`.
+project_id = "desajarakver2"
+
+[functions.send-email]
+# Called by pg_net with x-worker-secret, not with a user JWT.
+verify_jwt = false

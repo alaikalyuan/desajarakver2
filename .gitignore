@@ -32,6 +32,9 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# Examples hold variable names only, no secrets.
+!.env.example
+!supabase/functions/.env.example
 
 # vercel
 .vercel
