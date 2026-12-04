@@ -33,13 +33,13 @@ Setiap email memuat tautan **Berhenti menerima notifikasi** ke `/berhenti-notifi
 
 ## Langkah pemasangan (sekali saja)
 
-1. **API key khusus kirim.** Di Resend → API Keys, buat key dengan izin *Sending access* yang dibatasi ke domain `mail.desajarak.my.id`. Key yang sama juga dipakai untuk SMTP Supabase Auth di langkah 6.
+1. **API key khusus kirim.** Di Resend → API Keys, buat key dengan izin *Sending access* yang dibatasi ke domain `mail.desajarak.my.id`. Key yang sama juga dipakai untuk SMTP Supabase Auth di langkah 5.
 2. **Secret Edge Function.** Di Supabase → Edge Functions → Secrets, isi:
    - `RESEND_API_KEY`: key dari langkah 1.
    - `EMAIL_WORKER_SECRET`: string acak panjang, misalnya hasil `openssl rand -hex 32`.
    - `SITE_URL`: `https://desajarak.my.id` (opsional, ini nilai bawaan).
-3. **Deploy function:** `supabase functions deploy send-email`. `verify_jwt` sudah dimatikan di `supabase/config.toml` karena pemanggilnya pg_net, bukan pengguna.
-4. **Jalankan migrasi** `20261204140000_email_notifications.sql`. Migrasi ini juga menyalakan ekstensi `pg_net` dan `pg_cron`. Sampai langkah 6 selesai, email hanya menumpuk di outbox dengan status `pending`. Tidak ada yang terkirim dan tidak ada yang hilang.
+3. **Deploy function** (sudah dilakukan 4 Des 2026, versi 1): `supabase functions deploy send-email`. `verify_jwt` sudah dimatikan di `supabase/config.toml` karena pemanggilnya pg_net, bukan pengguna.
+4. **Jalankan migrasi** `20261204143558_email_notifications.sql` (sudah diterapkan 4 Des 2026). Migrasi ini juga menyalakan ekstensi `pg_net` dan `pg_cron`. Sampai langkah 6 selesai, email hanya menumpuk di outbox dengan status `pending`. Tidak ada yang terkirim dan tidak ada yang hilang.
 5. **SMTP Supabase Auth** (email daftar dan reset kata sandi): Authentication → SMTP Settings. Host `smtp.resend.com`, port `465`, username `resend`, password diisi key dari langkah 1, pengirim `notifikasi@mail.desajarak.my.id`. Setelah itu nyalakan lagi **Confirm email**.
 6. **Vault**, di SQL Editor. Langkah ini yang mulai mengirim email:
    ```sql
