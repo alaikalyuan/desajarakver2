@@ -39,14 +39,15 @@ Setiap email memuat tautan **Berhenti menerima notifikasi** ke `/berhenti-notifi
    - `EMAIL_WORKER_SECRET`: string acak panjang, misalnya hasil `openssl rand -hex 32`.
    - `SITE_URL`: `https://desajarak.my.id` (opsional, ini nilai bawaan).
 3. **Deploy function:** `supabase functions deploy send-email`. `verify_jwt` sudah dimatikan di `supabase/config.toml` karena pemanggilnya pg_net, bukan pengguna.
-4. **Jalankan migrasi** `20261204140000_email_notifications.sql`. Migrasi ini juga menyalakan ekstensi `pg_net` dan `pg_cron`.
-5. **Vault**, di SQL Editor:
+4. **Jalankan migrasi** `20261204140000_email_notifications.sql`. Migrasi ini juga menyalakan ekstensi `pg_net` dan `pg_cron`. Sampai langkah 6 selesai, email hanya menumpuk di outbox dengan status `pending`. Tidak ada yang terkirim dan tidak ada yang hilang.
+5. **SMTP Supabase Auth** (email daftar dan reset kata sandi): Authentication → SMTP Settings. Host `smtp.resend.com`, port `465`, username `resend`, password diisi key dari langkah 1, pengirim `notifikasi@mail.desajarak.my.id`. Setelah itu nyalakan lagi **Confirm email**.
+6. **Vault**, di SQL Editor. Langkah ini yang mulai mengirim email:
    ```sql
    select vault.create_secret('https://sxhqfrvmdjkpbfoqdnhq.supabase.co/functions/v1/send-email', 'email_worker_url');
    select vault.create_secret('<nilai EMAIL_WORKER_SECRET yang sama>', 'email_worker_secret');
    ```
-   Sebelum kedua secret ini ada, email hanya menumpuk di outbox dengan status `pending`, dan tidak ada yang hilang.
-6. **SMTP Supabase Auth** (email daftar dan reset kata sandi): Authentication → SMTP Settings. Host `smtp.resend.com`, port `465`, username `resend`, password diisi key dari langkah 1, pengirim `notifikasi@mail.desajarak.my.id`. Setelah itu nyalakan lagi **Confirm email**. Email yang belum terkonfirmasi tidak dikirimi notifikasi.
+
+> **Catatan akun lama.** Akun yang mendaftar saat Confirm email masih mati sudah tercatat "terkonfirmasi" oleh Supabase, walaupun alamatnya bisa saja palsu. Notifikasi ke alamat seperti itu akan memantul (bounce), dan bounce yang banyak merusak reputasi domain yang masih baru. Sebelum langkah 6, periksa daftar pengguna di Authentication → Users dan hapus akun uji coba atau akun dengan alamat yang jelas palsu.
 
 ## Memeriksa
 

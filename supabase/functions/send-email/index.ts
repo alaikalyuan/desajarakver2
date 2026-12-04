@@ -110,17 +110,20 @@ function buildEmail(row: OutboxRow, unsubscribeUrl: string): Email {
           SELLER_NAME: esc(p.seller_name, "Seorang pelaku usaha"),
         },
       };
-    case "offer_decided":
-      return {
-        template: p.decision === "accepted" ? "penawaran-diterima" : "penawaran-ditolak",
-        variables: {
-          ...common,
-          OFFER_TITLE: esc(p.offer_title, "komoditas"),
-          REQUEST_TITLE: esc(p.request_title, "permintaan mitra"),
-          BUYER_NAME: esc(p.buyer_name, "Mitra pembeli"),
-          DIRECTORY_URL: `${SITE_URL}/direktori`,
-        },
+    case "offer_decided": {
+      const shared = {
+        RECIPIENT_NAME: common.RECIPIENT_NAME,
+        STOP_URL: common.STOP_URL,
+        OFFER_TITLE: esc(p.offer_title, "komoditas"),
+        REQUEST_TITLE: esc(p.request_title, "permintaan mitra"),
+        BUYER_NAME: esc(p.buyer_name, "Mitra pembeli"),
       };
+      // Each template gets exactly the variables it declares: the accepted
+      // email links to the dashboard, the rejected one to the directory.
+      return p.decision === "accepted"
+        ? { template: "penawaran-diterima", variables: { ...shared, DASHBOARD_URL: common.DASHBOARD_URL } }
+        : { template: "penawaran-ditolak", variables: { ...shared, DIRECTORY_URL: `${SITE_URL}/direktori` } };
+    }
   }
 }
 
