@@ -1,19 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AuthCtaLink } from "@/components/auth-cta-link";
 import { Navbar } from "@/components/navbar";
-import { getCurrentUserProfile } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Cara Kerja",
   description: "Cara menjual dan mencari hasil Desa Jarak lewat JARAK CONNECT.",
 };
 
-export default async function CaraKerjaPage() {
-  const user = await getCurrentUserProfile();
-
+export default function CaraKerjaPage() {
   return (
     <>
-      <Navbar initialUser={user} />
+      <Navbar />
       <main className="info-page">
         <h1>Cara Kerja JARAK CONNECT</h1>
         <p>
@@ -59,15 +57,17 @@ export default async function CaraKerjaPage() {
         </p>
 
         <div className="info-actions">
-          {user ? (
-            <Link className="button" href={user.role === "mitra" ? "/mitra" : "/usaha"}>
-              Buka Halaman Saya
-            </Link>
-          ) : (
-            <Link className="button" href="/daftar">
-              Daftar Gratis
-            </Link>
-          )}
+          <AuthCtaLink
+            className="button"
+            defaultHref="/daftar"
+            defaultLabel="Daftar Gratis"
+            signedInHref={{
+              mitra: "/mitra",
+              usaha: "/usaha",
+              bumdes: "/usaha",
+            }}
+            signedInLabel="Buka Halaman Saya"
+          />
           <Link className="button secondary" href="/direktori">
             Lihat Direktori
           </Link>

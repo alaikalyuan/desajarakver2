@@ -1,23 +1,22 @@
+import Image from "next/image";
 import Link from "next/link";
+import { AuthCtaLink } from "@/components/auth-cta-link";
 import { Navbar } from "@/components/navbar";
-import { getCurrentUserProfile } from "@/lib/supabase/server";
 
-export default async function HomePage() {
-  const user = await getCurrentUserProfile();
-  const sellHref = user ? (user.role === "mitra" ? "/direktori" : "/usaha/penawaran/baru") : "/daftar";
-
+export default function HomePage() {
   return (
     <>
-      <Navbar initialUser={user} />
+      <Navbar />
       <main>
         <section className="hero hero-video">
-          <img
-            className="hero-video-bg"
+          <Image
             src="/assets/Images/Gambar Padi Beras Desa Jarak.jpg"
             alt=""
-            width={1600}
-            height={900}
-            fetchPriority="high"
+            fill
+            sizes="100vw"
+            preload
+            quality={75}
+            className="hero-video-bg"
           />
 
           <div className="hero-overlay"></div>
@@ -36,17 +35,28 @@ export default async function HomePage() {
         </section>
 
         <section className="home-paths" aria-label="Apa yang bisa Anda lakukan">
-          <Link className="home-path" href={sellHref}>
-            <span className="home-path-icon" aria-hidden="true">🌾</span>
-            <h2>Jual hasil desa Anda</h2>
-            <p>
-              Untuk petani, kelompok tani, UMKM, dan BUMDes. Tawarkan hasil
-              panen dan olahan ke pembeli dari luar desa.
-            </p>
-            <span className="home-path-cta">
-              {user ? "Buat penawaran →" : "Daftar sebagai Pelaku Usaha →"}
-            </span>
-          </Link>
+          <AuthCtaLink
+            className="home-path"
+            defaultHref="/daftar"
+            defaultLabel="Daftar sebagai Pelaku Usaha →"
+            signedInHref={{
+              mitra: "/direktori",
+              usaha: "/usaha/penawaran/baru",
+              bumdes: "/usaha/penawaran/baru",
+            }}
+            signedInLabel="Buat penawaran →"
+            labelClassName="home-path-cta"
+            prefix={
+              <>
+                <span className="home-path-icon" aria-hidden="true">🌾</span>
+                <h2>Jual hasil desa Anda</h2>
+                <p>
+                  Untuk petani, kelompok tani, UMKM, dan BUMDes. Tawarkan hasil
+                  panen dan olahan ke pembeli dari luar desa.
+                </p>
+              </>
+            }
+          />
           <Link className="home-path" href="/direktori">
             <span className="home-path-icon" aria-hidden="true">🔎</span>
             <h2>Cari hasil desa</h2>

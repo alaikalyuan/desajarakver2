@@ -5,6 +5,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { UserMenu } from "@/components/user-menu";
 import type { UserProfile } from "@/lib/auth";
+import {
+  clearBrowserUserProfileCache,
+  fetchBrowserUserProfile,
+} from "@/lib/supabase/client-profile";
 
 interface NavbarProps {
   /**
@@ -29,30 +33,14 @@ export function Navbar({ initialUser }: NavbarProps) {
   const knowsUser = initialUser !== undefined;
   const user = loggedOut ? null : knowsUser ? (initialUser ?? null) : fetchedUser;
 
-  // Only pages that did not pass the user (client-rendered pages such as
-  // /masuk) look it up here.
+  // Only pages that did not pass the user (static/client-rendered pages such
+  // as /, /cara-kerja, /masuk) look it up here when an auth cookie exists.
   useEffect(() => {
     if (knowsUser) return;
     let active = true;
-    loadSupabase().then(async (supabase) => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!active || !session?.user) return;
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("full_name, business_name, phone, role")
-        .eq("id", session.user.id)
-        .single();
+    fetchBrowserUserProfile().then((profile) => {
       if (active && profile) {
-        setFetchedUser({
-          id: session.user.id,
-          email: session.user.email,
-          fullName: profile.full_name,
-          businessName: profile.business_name,
-          phone: profile.phone,
-          role: profile.role,
-        });
+        setFetchedUser(profile);
       }
     });
     return () => {
@@ -71,6 +59,7 @@ export function Navbar({ initialUser }: NavbarProps) {
   async function handleLogout() {
     const supabase = await loadSupabase();
     await supabase.auth.signOut();
+    clearBrowserUserProfileCache();
     setLoggedOut(true);
     setMenuOpen(false);
     router.push("/");

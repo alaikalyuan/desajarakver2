@@ -1,24 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { useCallback, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ChevronDown, MessageCircle } from "lucide-react";
 import type { UserProfile } from "@/lib/auth";
 import {
-  expressInterest,
-  mapRowToDirectoryOffer,
-  mapRowToDirectoryRequest,
-  thumbnailUrl,
-  type InterestDetails,
+  getOfferCoverageKey,
+  getOfferEstimatedAvailabilityLabel,
+  getRequestLocationGroup,
+  getRequestStatusClass,
+  isPastDeadline,
+  normalizeOfferAvailabilityKey,
+  normalizeOfferAvailabilityLabel,
+  normalizeOfferStatus,
+  normalizeRequestStatus,
+  requestStatusBucket,
   type DirectoryOfferItem,
   type DirectoryRequestItem,
-} from "@/lib/listings";
-import { DIRECTORY_PAGE_SIZE, fetchDirectoryPage } from "@/lib/directory-data";
-import { createClient } from "@/lib/supabase/client";
-import { todayWIB } from "@/lib/format";
-import { telUrl, whatsAppUrl } from "@/lib/contact";
-import { startConversation } from "@/lib/chat";
+} from "@/lib/listings-shared";
+import type { SelectedDirectoryModal } from "./direktori-modal";
+
+const DirektoriModal = dynamic(
+  () => import("./direktori-modal").then((m) => m.DirektoriModal),
+  { ssr: false }
+);
 
 // Opening one filter section closes the others, so the panel stays short.
 const REQ_SECTIONS_CLOSED = { jenis: false, status: false, location: false };
@@ -35,170 +42,6 @@ function mergeById<T extends { id: string }>(current: T[], next: T[]): T[] {
   return [...current, ...next.filter((item) => !seen.has(item.id))];
 }
 
-/** True when the viewer has been given this listing's contact. */
-function hasContact(contact: { pic: string; phone: string; email: string }) {
-  return Boolean(contact.pic || contact.phone || contact.email);
-}
-
-/**
- * Shown to a logged-in viewer before the contact is revealed (decision D2):
- * pressing the button records interest, which the owner can see.
- */
-function InterestGate({
-  ownerLabel,
-  busy,
-  error,
-  onConfirm,
-}: {
-  ownerLabel: string;
-  busy: boolean;
-  error: string;
-  onConfirm: () => void;
-}) {
-  return (
-    <div className="modal-contact-locked">
-      <span className="modal-lock-icon" aria-hidden="true">
-        🔒
-      </span>
-      <div>
-        <strong>Kontak terlihat setelah Anda menyatakan minat</strong>
-        <p>
-          Dengan menekan tombol ini, {ownerLabel} akan melihat nama dan nomor HP
-          akun Anda agar bisa saling menghubungi. Anda bisa menyatakan minat pada
-          10 listing per hari.
-        </p>
-        <button
-          type="button"
-          className="card-button button-offer"
-          onClick={onConfirm}
-          disabled={busy}
-        >
-          {busy ? "Mencatat minat..." : "Nyatakan Minat & Lihat Kontak"}
-        </button>
-        {error && (
-          <p className="modal-interest-error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/**
- * "Nyatakan Minat" on an offer: the buyer fills a short form, which the
- * seller reads on their dashboard. The seller's contact shows after sending.
- */
-function BuyerInterestForm({
-  offer,
-  defaultBuyerName,
-  busy,
-  error,
-  onSubmit,
-}: {
-  offer: DirectoryOfferItem;
-  defaultBuyerName: string;
-  busy: boolean;
-  error: string;
-  onSubmit: (details: InterestDetails) => void;
-}) {
-  const [buyerName, setBuyerName] = useState(defaultBuyerName);
-  const [quantity, setQuantity] = useState("");
-  const [neededDate, setNeededDate] = useState("");
-  const [deliveryLocation, setDeliveryLocation] = useState("");
-  const [note, setNote] = useState("");
-  const [missing, setMissing] = useState(false);
-  const unit = offer.capacity.split(" ").slice(1).join(" ");
-
-  return (
-    <form
-      className="buyer-interest-form"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!buyerName.trim() || !quantity.trim()) {
-          setMissing(true);
-          return;
-        }
-        setMissing(false);
-        onSubmit({ buyerName, quantity, neededDate, deliveryLocation, note });
-      }}
-    >
-      <strong>Form Minat Pembeli</strong>
-      <p>
-        Isi kebutuhan Anda. Penjual akan melihat isian ini beserta nama dan
-        nomor HP akun Anda, lalu kontak penjual muncul di sini.
-      </p>
-
-      <label>
-        <span>Nama pembeli / instansi *</span>
-        <input
-          type="text"
-          value={buyerName}
-          maxLength={200}
-          onChange={(e) => setBuyerName(e.target.value)}
-          aria-invalid={missing && !buyerName.trim()}
-        />
-      </label>
-      <label>
-        <span>Jumlah yang dibutuhkan *</span>
-        <input
-          type="text"
-          inputMode="decimal"
-          value={quantity}
-          maxLength={100}
-          placeholder={unit ? `Contoh: 500 ${unit}` : "Contoh: 500 kg"}
-          onChange={(e) => setQuantity(e.target.value)}
-          aria-invalid={missing && !quantity.trim()}
-        />
-      </label>
-      <label>
-        <span>Kapan dibutuhkan</span>
-        <input
-          type="date"
-          value={neededDate}
-          min={todayWIB()}
-          onChange={(e) => setNeededDate(e.target.value)}
-        />
-      </label>
-      <label>
-        <span>Lokasi pengiriman</span>
-        <input
-          type="text"
-          value={deliveryLocation}
-          maxLength={200}
-          placeholder="Contoh: Gudang Kediri"
-          onChange={(e) => setDeliveryLocation(e.target.value)}
-        />
-      </label>
-      <label>
-        <span>Catatan untuk penjual</span>
-        <textarea
-          rows={3}
-          value={note}
-          maxLength={500}
-          placeholder="Contoh: mutu, kemasan, atau cara bayar yang diinginkan"
-          onChange={(e) => setNote(e.target.value)}
-        />
-      </label>
-
-      {missing && (
-        <p className="modal-interest-error" role="alert">
-          Isi nama pembeli dan jumlah yang dibutuhkan.
-        </p>
-      )}
-      <button type="submit" className="card-button button-offer" disabled={busy}>
-        {busy ? "Mengirim..." : "Kirim Minat"}
-      </button>
-      {error && (
-        <p className="modal-interest-error" role="alert">
-          {error}
-        </p>
-      )}
-    </form>
-  );
-}
-
 interface DirektoriClientProps {
   initialRequests: DirectoryRequestItem[];
   requestTotal: number;
@@ -206,26 +49,48 @@ interface DirektoriClientProps {
   offerTotal: number;
   initialUser: UserProfile | null;
   initialTab: "permintaan" | "penawaran";
+  initialError?: string | null;
+  initialLoadedTabs?: { permintaan: boolean; penawaran: boolean };
 }
 
-/**
- * Card photo: a small server-resized copy first, the original if the
- * resized one cannot be loaded.
- */
-function CardImage({ src, alt }: { src: string; alt: string }) {
-  const thumb = thumbnailUrl(src);
-  const [failed, setFailed] = useState(false);
+function CardImage({
+  src,
+  alt,
+  eager = false,
+}: {
+  src: string;
+  alt: string;
+  eager?: boolean;
+}) {
   return (
-    <img
-      src={failed ? src : thumb}
+    <Image
+      src={src}
       alt={alt}
+      width={480}
+      height={300}
       className="card-image"
-      loading="lazy"
-      decoding="async"
-      onError={() => {
-        if (!failed && thumb !== src) setFailed(true);
-      }}
+      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+      quality={70}
+      unoptimized={src.startsWith("data:")}
+      loading={eager ? "eager" : "lazy"}
+      fetchPriority={eager ? "high" : undefined}
     />
+  );
+}
+
+function DirectoryLoadingSkeleton() {
+  return (
+    <div
+      className="skeleton-grid"
+      role="status"
+      aria-live="polite"
+      style={{ gridColumn: "1 / -1" }}
+    >
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="skeleton-bar skeleton-tile" />
+      ))}
+      <span className="sr-only">Memuat daftar…</span>
+    </div>
   );
 }
 
@@ -253,159 +118,17 @@ function MoreButton({
         </p>
       )}
       {shown < total && (
-        <button type="button" className="secondary-button" onClick={onClick} disabled={loading}>
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={onClick}
+          disabled={loading}
+        >
           {loading ? "Memuat…" : `Muat lagi (${total - shown} ${noun} lagi)`}
         </button>
       )}
     </div>
   );
-}
-
-/** A phone number as a tap-to-call link when it looks like a real number. */
-function PhoneLink({ phone, whatsapp }: { phone: string; whatsapp?: boolean }) {
-  const href = whatsapp ? whatsAppUrl(phone) : telUrl(phone);
-  if (!href) return <>{phone || "-"}</>;
-  return (
-    <a
-      href={href}
-      {...(whatsapp ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-    >
-      {phone}
-    </a>
-  );
-}
-
-function normalizeRequestStatus(status = ""): string {
-  const value = status.toLowerCase();
-  if (value.includes("terbuka") || value.includes("baru")) return "Baru";
-  if (value.includes("seleksi") || value.includes("proses")) {
-    return "Dalam Proses";
-  }
-  if (value.includes("tutup") || value.includes("selesai")) return "Selesai";
-  return status || "Baru";
-}
-
-/** A request whose "Tanggal Dibutuhkan" has passed no longer takes offers. */
-function isPastDeadline(item: DirectoryRequestItem): boolean {
-  return Boolean(item.deadlineDate) && item.deadlineDate! < todayWIB();
-}
-
-/** Status used by the filters: past-deadline requests count as finished. */
-function requestStatusBucket(item: DirectoryRequestItem): string {
-  return isPastDeadline(item) ? "Selesai" : normalizeRequestStatus(item.status);
-}
-
-function getRequestStatusClass(status = ""): string {
-  const norm = normalizeRequestStatus(status);
-  if (norm === "Baru") return "status-baru";
-  if (norm === "Dalam Proses") return "status-proses";
-  return "status-selesai";
-}
-
-function getRequestLocationGroup(location = ""): "jatim" | "luar_jatim" {
-  const value = location.toLowerCase();
-  const jatimAreas = [
-    "jawa timur",
-    "jatim",
-    "kediri",
-    "surabaya",
-    "malang",
-    "blitar",
-    "tulungagung",
-    "nganjuk",
-    "jombang",
-    "madiun",
-    "gresik",
-    "sidoarjo",
-    "mojokerto",
-    "pasuruan",
-    "probolinggo",
-    "banyuwangi",
-    "jember",
-    "lamongan",
-    "tuban",
-    "bojonegoro",
-    "pare",
-    "plosoklaten",
-    "jarak",
-  ];
-  return jatimAreas.some((area) => value.includes(area))
-    ? "jatim"
-    : "luar_jatim";
-}
-
-function normalizeOfferAvailabilityKey(item: DirectoryOfferItem): string {
-  if (
-    item.availabilityKey === "stok" ||
-    item.availabilityKey === "po" ||
-    item.availabilityKey === "musiman"
-  ) {
-    return item.availabilityKey;
-  }
-  const val = `${item.availability} ${item.harvestPeriod}`.toLowerCase();
-  if (val.includes("po") || val.includes("pre-order") || val.includes("pesan")) {
-    return "po";
-  }
-  if (val.includes("musim")) {
-    return "musiman";
-  }
-  return "stok";
-}
-
-function normalizeOfferAvailabilityLabel(item: DirectoryOfferItem): string {
-  const key = normalizeOfferAvailabilityKey(item);
-  if (key === "po") return "Pre-Order (PO)";
-  if (key === "musiman") return "Musiman";
-  return "Tersedia";
-}
-
-function getOfferEstimatedAvailabilityLabel(item: DirectoryOfferItem): string {
-  const statusText = normalizeOfferStatus(item);
-  if (statusText === "Selesai") return "-";
-  const key = normalizeOfferAvailabilityKey(item);
-  if (key === "stok") {
-    return item.alwaysAvailable
-      ? "Selalu tersedia"
-      : item.estimatedAvailability || "Sesuai ketersediaan";
-  }
-  if (key === "musiman") {
-    return item.estimatedAvailability || "Menunggu jadwal panen";
-  }
-  if (key === "po") {
-    return item.estimatedAvailability || "Sesuai kesepakatan";
-  }
-  return item.estimatedAvailability || "Belum ditentukan";
-}
-
-function normalizeOfferStatus(item: DirectoryOfferItem): "Aktif" | "Selesai" {
-  const val = `${item.status || ""} ${item.availability || ""}`.toLowerCase();
-  if (val.includes("habis") || val.includes("tutup") || val.includes("selesai")) {
-    return "Selesai";
-  }
-  return "Aktif";
-}
-
-function getOfferCoverageKey(item: DirectoryOfferItem): string {
-  if (
-    item.coverageKey === "jawa_timur" ||
-    item.coverageKey === "pulau_jawa" ||
-    item.coverageKey === "nasional"
-  ) {
-    return item.coverageKey;
-  }
-  const text = `${item.terms.join(" ")} ${item.summary}`.toLowerCase();
-  if (text.includes("nasional") || text.includes("seluruh indonesia")) {
-    return "nasional";
-  }
-  if (
-    text.includes("pulau jawa") ||
-    text.includes("jakarta") ||
-    text.includes("jawa tengah") ||
-    text.includes("jawa barat")
-  ) {
-    return "pulau_jawa";
-  }
-  return "jawa_timur";
 }
 
 const JENIS_FILTER_OPTIONS = [
@@ -430,8 +153,18 @@ const JENIS_KEYWORDS: [JenisGroup, string[]][] = [
   [
     "peternakan_perikanan",
     [
-      "peternakan", "perikanan", "ternak", "telur", "unggas", "ayam", "susu",
-      "kambing", "sapi", "ikan", "lele", "nila",
+      "peternakan",
+      "perikanan",
+      "ternak",
+      "telur",
+      "unggas",
+      "ayam",
+      "susu",
+      "kambing",
+      "sapi",
+      "ikan",
+      "lele",
+      "nila",
     ],
   ],
   // Checked last, so "Susu Segar" stays livestock and "Jasa ... pertanian" stays a service.
@@ -454,7 +187,11 @@ function matchJenis(text: string): JenisGroup | null {
   return null;
 }
 
-function getListingJenisGroup(category = "", title = "", summary = ""): JenisGroup {
+function getListingJenisGroup(
+  category = "",
+  title = "",
+  summary = ""
+): JenisGroup {
   // The category and product name decide first; the free-text summary is only
   // a fallback, so "beras siap kirim untuk pengolahan" stays a fresh crop.
   return (
@@ -465,13 +202,6 @@ function getListingJenisGroup(category = "", title = "", summary = ""): JenisGro
   );
 }
 
-function getOfferCoverageLabel(item: DirectoryOfferItem): string {
-  const key = getOfferCoverageKey(item);
-  if (key === "nasional") return "Nasional";
-  if (key === "pulau_jawa") return "Pulau Jawa";
-  return "Jawa Timur";
-}
-
 export function DirektoriClient({
   initialRequests,
   requestTotal,
@@ -479,6 +209,8 @@ export function DirektoriClient({
   offerTotal,
   initialUser,
   initialTab,
+  initialError = null,
+  initialLoadedTabs,
 }: DirektoriClientProps) {
   const router = useRouter();
   const user = initialUser;
@@ -486,14 +218,34 @@ export function DirektoriClient({
     useState<DirectoryRequestItem[]>(initialRequests);
   const [offers, setOffers] = useState<DirectoryOfferItem[]>(initialOffers);
   const [totals, setTotals] = useState({ request: requestTotal, offer: offerTotal });
-  const [loadingKind, setLoadingKind] = useState<"request" | "offer" | null>(null);
-  const [loadError, setLoadError] = useState<{ kind: "request" | "offer"; message: string } | null>(
+  const [loadedTabs, setLoadedTabs] = useState<{
+    permintaan: boolean;
+    penawaran: boolean;
+  }>(
+    initialLoadedTabs ?? {
+      permintaan: initialTab === "permintaan",
+      penawaran: initialTab === "penawaran",
+    }
+  );
+  const [loadingKind, setLoadingKind] = useState<"request" | "offer" | null>(
     null
   );
-  const [activeTab, setActiveTab] = useState<"permintaan" | "penawaran">(initialTab);
+  const [loadError, setLoadError] = useState<{
+    kind: "request" | "offer";
+    message: string;
+  } | null>(null);
+  const [tabErrors, setTabErrors] = useState<{
+    request?: string | null;
+    offer?: string | null;
+  }>(() =>
+    initialError
+      ? { [initialTab === "penawaran" ? "offer" : "request"]: initialError }
+      : {}
+  );
+  const [activeTab, setActiveTab] = useState<"permintaan" | "penawaran">(
+    initialTab
+  );
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const modalRef = useRef<HTMLDivElement>(null);
-  const lastFocusRef = useRef<HTMLElement | null>(null);
 
   // Request search & filters
   const [requestSearch, setRequestSearch] = useState("");
@@ -520,99 +272,143 @@ export function DirektoriClient({
   const [appliedOfferAvail, setAppliedOfferAvail] = useState("semua");
   const [appliedOfferStatus, setAppliedOfferStatus] = useState("semua");
   const [appliedOfferCoverage, setAppliedOfferCoverage] = useState("semua");
-  const [offerOpenSections, setOfferOpenSections] = useState(OFFER_SECTIONS_CLOSED);
+  const [offerOpenSections, setOfferOpenSections] =
+    useState(OFFER_SECTIONS_CLOSED);
 
-  // Modal state
-  const [selectedModal, setSelectedModal] = useState<
-    | { type: "request"; item: DirectoryRequestItem }
-    | { type: "offer"; item: DirectoryOfferItem }
-    | null
-  >(null);
+  // Modal state & revealed contact IDs across modal close/reopen
+  const [selectedModal, setSelectedModal] =
+    useState<SelectedDirectoryModal | null>(null);
+  const [revealedIds, setRevealedIds] = useState<Set<string>>(() => new Set());
 
   /**
-   * Fetch the next page, or everything that is left (`all`). Search and
-   * filters run in the browser, so they first load the rest of the list.
+   * Fetch the initial page (when switching to an unloaded tab or retrying an
+   * error), the next page, or everything that is left (`all`).
    */
   const loadMore = useCallback(
-    async (kind: "request" | "offer", all = false) => {
+    async (kind: "request" | "offer", all = false, retryInitial = false) => {
+      const tabKey = kind === "request" ? "permintaan" : "penawaran";
+      const isInitialLoad = retryInitial || !loadedTabs[tabKey];
       const shown = kind === "request" ? requests.length : offers.length;
       const total = totals[kind];
-      if (shown >= total || loadingKind === kind) return;
+
+      if (!isInitialLoad && shown >= total) return;
+      if (loadingKind === kind) return;
+
       setLoadingKind(kind);
       setLoadError(null);
+      setTabErrors((prev) => ({ ...prev, [kind]: null }));
+
       try {
-        const limit = all ? total - shown : DIRECTORY_PAGE_SIZE;
+        const [{ createClient }, { DIRECTORY_PAGE_SIZE, fetchDirectoryPage }] =
+          await Promise.all([
+            import("@/lib/supabase/client"),
+            import("@/lib/directory-data"),
+          ]);
         const supabase = createClient();
-        if (kind === "request") {
-          const page = await fetchDirectoryPage(supabase, "request", shown, limit, Boolean(user));
-          setRequests((prev) => mergeById(prev, page.items));
-          setTotals((t) => ({ ...t, request: page.total }));
+
+        if (isInitialLoad) {
+          if (kind === "request") {
+            const firstPage = await fetchDirectoryPage(
+              supabase,
+              "request",
+              0,
+              DIRECTORY_PAGE_SIZE,
+              Boolean(user)
+            );
+            let nextItems = firstPage.items;
+            if (all && firstPage.total > firstPage.items.length) {
+              const rest = await fetchDirectoryPage(
+                supabase,
+                "request",
+                firstPage.items.length,
+                firstPage.total - firstPage.items.length,
+                Boolean(user)
+              );
+              nextItems = mergeById(nextItems, rest.items);
+            }
+            setRequests(nextItems);
+            setTotals((t) => ({ ...t, request: firstPage.total }));
+          } else {
+            const firstPage = await fetchDirectoryPage(
+              supabase,
+              "offer",
+              0,
+              DIRECTORY_PAGE_SIZE,
+              Boolean(user)
+            );
+            let nextItems = firstPage.items;
+            if (all && firstPage.total > firstPage.items.length) {
+              const rest = await fetchDirectoryPage(
+                supabase,
+                "offer",
+                firstPage.items.length,
+                firstPage.total - firstPage.items.length,
+                Boolean(user)
+              );
+              nextItems = mergeById(nextItems, rest.items);
+            }
+            setOffers(nextItems);
+            setTotals((t) => ({ ...t, offer: firstPage.total }));
+          }
+          setLoadedTabs((prev) => ({ ...prev, [tabKey]: true }));
         } else {
-          const page = await fetchDirectoryPage(supabase, "offer", shown, limit, Boolean(user));
-          setOffers((prev) => mergeById(prev, page.items));
-          setTotals((t) => ({ ...t, offer: page.total }));
+          const limit = all ? total - shown : DIRECTORY_PAGE_SIZE;
+          if (kind === "request") {
+            const page = await fetchDirectoryPage(
+              supabase,
+              "request",
+              shown,
+              limit,
+              Boolean(user)
+            );
+            setRequests((prev) => mergeById(prev, page.items));
+            setTotals((t) => ({ ...t, request: page.total }));
+          } else {
+            const page = await fetchDirectoryPage(
+              supabase,
+              "offer",
+              shown,
+              limit,
+              Boolean(user)
+            );
+            setOffers((prev) => mergeById(prev, page.items));
+            setTotals((t) => ({ ...t, offer: page.total }));
+          }
         }
       } catch (err) {
-        setLoadError({
-          kind,
-          message: err instanceof Error ? err.message : "Daftar gagal dimuat. Coba lagi.",
-        });
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Daftar gagal dimuat. Coba lagi.";
+        if (shown === 0) {
+          setTabErrors((prev) => ({ ...prev, [kind]: message }));
+        } else {
+          setLoadError({ kind, message });
+        }
       } finally {
         setLoadingKind(null);
       }
     },
-    [requests.length, offers.length, totals, loadingKind, user]
+    [loadedTabs, requests.length, offers.length, totals, loadingKind, user]
   );
+
+  function switchTab(nextTab: "permintaan" | "penawaran") {
+    setActiveTab(nextTab);
+    if (!loadedTabs[nextTab]) {
+      void loadMore(nextTab === "penawaran" ? "offer" : "request", false, true);
+    }
+  }
 
   // Searching or opening the filters needs the whole list; the handlers
   // below load the rest as soon as either starts.
   const requestsNeedAll = requestSearch.trim() !== "" || requestFilterOpen;
   const offersNeedAll = offerSearch.trim() !== "" || offerFilterOpen;
 
-  // Modal: move focus in, keep Tab inside, close on Escape, give focus back.
-  const modalOpen = selectedModal !== null;
-  useEffect(() => {
-    if (!modalOpen) return;
-    lastFocusRef.current = document.activeElement as HTMLElement | null;
-    const dialog = modalRef.current;
-    dialog?.querySelector<HTMLElement>(".modal-close")?.focus();
-
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setSelectedModal(null);
-        return;
-      }
-      if (event.key !== "Tab" || !dialog) return;
-      const focusable = Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
-        )
-      );
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-    document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-      lastFocusRef.current?.focus();
-    };
-  }, [modalOpen]);
-
   function handleTabKey(event: React.KeyboardEvent<HTMLButtonElement>) {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
     event.preventDefault();
     const next = activeTab === "permintaan" ? "penawaran" : "permintaan";
-    setActiveTab(next);
+    switchTab(next);
     tabRefs.current[next]?.focus();
   }
 
@@ -654,24 +450,20 @@ export function DirektoriClient({
         ).length,
         kerajinan: base.filter(
           (i) =>
-            getListingJenisGroup(i.category, i.title, i.summary) ===
-            "kerajinan"
+            getListingJenisGroup(i.category, i.title, i.summary) === "kerajinan"
         ).length,
         jasa: base.filter(
-          (i) =>
-            getListingJenisGroup(i.category, i.title, i.summary) === "jasa"
+          (i) => getListingJenisGroup(i.category, i.title, i.summary) === "jasa"
         ).length,
       },
       status: {
         semua: base.length,
-        Baru: base.filter((i) => requestStatusBucket(i) === "Baru")
-          .length,
+        Baru: base.filter((i) => requestStatusBucket(i) === "Baru").length,
         "Dalam Proses": base.filter(
           (i) => requestStatusBucket(i) === "Dalam Proses"
         ).length,
-        Selesai: base.filter(
-          (i) => requestStatusBucket(i) === "Selesai"
-        ).length,
+        Selesai: base.filter((i) => requestStatusBucket(i) === "Selesai")
+          .length,
       },
       location: {
         semua: base.length,
@@ -761,12 +553,10 @@ export function DirektoriClient({
         ).length,
         kerajinan: base.filter(
           (i) =>
-            getListingJenisGroup(i.category, i.title, i.summary) ===
-            "kerajinan"
+            getListingJenisGroup(i.category, i.title, i.summary) === "kerajinan"
         ).length,
         jasa: base.filter(
-          (i) =>
-            getListingJenisGroup(i.category, i.title, i.summary) === "jasa"
+          (i) => getListingJenisGroup(i.category, i.title, i.summary) === "jasa"
         ).length,
       },
       availability: {
@@ -855,60 +645,13 @@ export function DirektoriClient({
     router.push(`/masuk?next=${encodeURIComponent("/mitra/permintaan/baru")}`);
   }
 
-  // Listings whose contact this viewer unlocked in this visit (some have no
-  // contact saved at all, so hasContact() alone cannot tell).
-  const [revealedIds, setRevealedIds] = useState<Set<string>>(() => new Set());
-  const [interestBusyId, setInterestBusyId] = useState<string | null>(null);
-  const [interestError, setInterestError] = useState<{ id: string; message: string } | null>(null);
-
-  function isRevealed(item: { id: string; contact: { pic: string; phone: string; email: string } }) {
-    return revealedIds.has(item.id) || hasContact(item.contact);
-  }
-
-  async function handleExpressInterest(
-    listingId: string,
-    kind: "request" | "offer",
-    details?: InterestDetails
-  ) {
-    setInterestBusyId(listingId);
-    setInterestError(null);
-    try {
-      await expressInterest(listingId, details);
-      const supabase = createClient();
-      const { data: row } = await supabase
-        .from("listings")
-        .select(
-          "id, owner_id, kind, status, reference, format, data, photo_path, created_at, listing_contacts(contact)"
-        )
-        .eq("id", listingId)
-        .maybeSingle();
-      setRevealedIds((prev) => new Set(prev).add(listingId));
-      if (row) {
-        const r = row as unknown as Record<string, unknown>;
-        if (kind === "request") {
-          const next = mapRowToDirectoryRequest(r);
-          setRequests((prev) => prev.map((x) => (x.id === listingId ? next : x)));
-          setSelectedModal((m) => (m && m.item.id === listingId ? { type: "request", item: next } : m));
-        } else {
-          const next = mapRowToDirectoryOffer(r);
-          setOffers((prev) => prev.map((x) => (x.id === listingId ? next : x)));
-          setSelectedModal((m) => (m && m.item.id === listingId ? { type: "offer", item: next } : m));
-        }
-      }
-    } catch (err) {
-      setInterestError({
-        id: listingId,
-        message: err instanceof Error ? err.message : "Minat gagal dicatat.",
-      });
-    } finally {
-      setInterestBusyId(null);
-    }
-  }
-
   // Chat with a listing's owner. Seeded rows have no owner account, and
   // nobody chats with themselves, so the button is hidden for those.
   const [chatBusyId, setChatBusyId] = useState<string | null>(null);
-  const [chatError, setChatError] = useState<{ id: string; message: string } | null>(null);
+  const [chatError, setChatError] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
 
   function canChat(item: { ownerId?: string | null }) {
     return Boolean(item.ownerId) && item.ownerId !== user?.id;
@@ -922,6 +665,7 @@ export function DirektoriClient({
     setChatBusyId(listingId);
     setChatError(null);
     try {
+      const { startConversation } = await import("@/lib/chat");
       const conversationId = await startConversation(listingId);
       router.push(`/pesan/${conversationId}`);
     } catch (err) {
@@ -933,7 +677,10 @@ export function DirektoriClient({
     }
   }
 
-  function chatIconButton(item: { id: string; ownerId?: string | null }, ownerLabel: string) {
+  function chatIconButton(
+    item: { id: string; ownerId?: string | null },
+    ownerLabel: string
+  ) {
     if (!canChat(item)) return null;
     return (
       <button
@@ -942,7 +689,7 @@ export function DirektoriClient({
         aria-label={`Chat dengan ${ownerLabel}`}
         title={user ? `Chat dengan ${ownerLabel}` : "Masuk untuk memulai chat"}
         disabled={chatBusyId === item.id}
-        onClick={() => handleStartChat(item.id)}
+        onClick={() => void handleStartChat(item.id)}
       >
         <MessageCircle size={18} aria-hidden="true" />
       </button>
@@ -957,21 +704,44 @@ export function DirektoriClient({
     ) : null;
   }
 
-  function handleAddOfferClick(requestId?: string) {
-    const targetPath = requestId
-      ? `/usaha/penawaran/baru?requestId=${encodeURIComponent(requestId)}`
-      : "/usaha/penawaran/baru";
+  const handleAddOfferClick = useCallback(
+    (requestId?: string) => {
+      const targetPath = requestId
+        ? `/usaha/penawaran/baru?requestId=${encodeURIComponent(requestId)}`
+        : "/usaha/penawaran/baru";
 
-    if (!user) {
+      if (!user) {
+        router.push(`/masuk?next=${encodeURIComponent(targetPath)}`);
+        return;
+      }
+      if (user.role === "usaha" || user.role === "bumdes") {
+        router.push(targetPath);
+        return;
+      }
       router.push(`/masuk?next=${encodeURIComponent(targetPath)}`);
-      return;
-    }
-    if (user.role === "usaha" || user.role === "bumdes") {
-      router.push(targetPath);
-      return;
-    }
-    router.push(`/masuk?next=${encodeURIComponent(targetPath)}`);
-  }
+    },
+    [router, user]
+  );
+
+  const handleMarkRevealed = useCallback((listingId: string) => {
+    setRevealedIds((prev) => new Set(prev).add(listingId));
+  }, []);
+
+  const handleUpdateRequest = useCallback((next: DirectoryRequestItem) => {
+    setRequests((prev) => prev.map((x) => (x.id === next.id ? next : x)));
+    setSelectedModal((m) =>
+      m && m.item.id === next.id ? { type: "request", item: next } : m
+    );
+  }, []);
+
+  const handleUpdateOffer = useCallback((next: DirectoryOfferItem) => {
+    setOffers((prev) => prev.map((x) => (x.id === next.id ? next : x)));
+    setSelectedModal((m) =>
+      m && m.item.id === next.id ? { type: "offer", item: next } : m
+    );
+  }, []);
+
+  const handleCloseModal = useCallback(() => setSelectedModal(null), []);
 
   return (
     <>
@@ -999,7 +769,7 @@ export function DirektoriClient({
               activeTab === "permintaan" ? "active" : ""
             }`}
             data-tab="permintaan"
-            onClick={() => setActiveTab("permintaan")}
+            onClick={() => switchTab("permintaan")}
             onKeyDown={handleTabKey}
           >
             Permintaan Mitra
@@ -1019,7 +789,7 @@ export function DirektoriClient({
               activeTab === "penawaran" ? "active" : ""
             }`}
             data-tab="penawaran"
-            onClick={() => setActiveTab("penawaran")}
+            onClick={() => switchTab("penawaran")}
             onKeyDown={handleTabKey}
           >
             Penawaran Desa
@@ -1036,53 +806,53 @@ export function DirektoriClient({
           }`}
         >
           <div className="filter-toolbar-wrap">
-          <div className="toolbar">
-            <div className="toolbar-heading">
-              <h2>Permintaan Mitra</h2>
-              <p>
-                Kebutuhan produk, komoditas, dan jasa yang dibutuhkan publik.
-              </p>
-            </div>
-
-            <div className="toolbar-actions request-toolbar-actions">
-              <button
-                type="button"
-                className="secondary-button"
-                id="addRequestButton"
-                onClick={handleAddRequestClick}
-              >
-                + Buat Permintaan
-              </button>
-
-              <div className="search-box">
-                <input
-                  type="search"
-                  id="searchRequest"
-                  placeholder="Cari barang atau mitra"
-                  aria-label="Cari permintaan mitra"
-                  value={requestSearch}
-                  onChange={(e) => {
-                    setRequestSearch(e.target.value);
-                    if (e.target.value.trim()) void loadMore("request", true);
-                  }}
-                />
+            <div className="toolbar">
+              <div className="toolbar-heading">
+                <h2>Permintaan Mitra</h2>
+                <p>
+                  Kebutuhan produk, komoditas, dan jasa yang dibutuhkan publik.
+                </p>
               </div>
 
-              <button
-                type="button"
-                className="secondary-button request-filter-toggle"
-                id="toggleRequestFilters"
-                aria-expanded={requestFilterOpen}
-                aria-controls="requestFiltersPanel"
-                onClick={() => {
-                  setRequestFilterOpen((prev) => !prev);
-                  void loadMore("request", true);
-                }}
-              >
-                <span aria-hidden="true">☷</span> Saring
-              </button>
+              <div className="toolbar-actions request-toolbar-actions">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  id="addRequestButton"
+                  onClick={handleAddRequestClick}
+                >
+                  + Buat Permintaan
+                </button>
+
+                <div className="search-box">
+                  <input
+                    type="search"
+                    id="searchRequest"
+                    placeholder="Cari barang atau mitra"
+                    aria-label="Cari permintaan mitra"
+                    value={requestSearch}
+                    onChange={(e) => {
+                      setRequestSearch(e.target.value);
+                      if (e.target.value.trim()) void loadMore("request", true);
+                    }}
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  className="secondary-button request-filter-toggle"
+                  id="toggleRequestFilters"
+                  aria-expanded={requestFilterOpen}
+                  aria-controls="requestFiltersPanel"
+                  onClick={() => {
+                    setRequestFilterOpen((prev) => !prev);
+                    void loadMore("request", true);
+                  }}
+                >
+                  <span aria-hidden="true">☷</span> Saring
+                </button>
+              </div>
             </div>
-          </div>
 
             <div
               id="requestFiltersPanel"
@@ -1105,7 +875,11 @@ export function DirektoriClient({
                   }
                 >
                   <span>Jenis</span>
-                  <ChevronDown className="filter-accordion-chevron" size={16} aria-hidden="true" />
+                  <ChevronDown
+                    className="filter-accordion-chevron"
+                    size={16}
+                    aria-hidden="true"
+                  />
                 </button>
 
                 {reqOpenSections.jenis && (
@@ -1145,7 +919,11 @@ export function DirektoriClient({
                   }
                 >
                   <span>Status Permintaan</span>
-                  <ChevronDown className="filter-accordion-chevron" size={16} aria-hidden="true" />
+                  <ChevronDown
+                    className="filter-accordion-chevron"
+                    size={16}
+                    aria-hidden="true"
+                  />
                 </button>
 
                 {reqOpenSections.status && (
@@ -1162,9 +940,7 @@ export function DirektoriClient({
                         onClick={() => setDraftReqStatus(statusKey)}
                       >
                         <span>
-                          {statusKey === "semua"
-                            ? "Semua status"
-                            : statusKey}
+                          {statusKey === "semua" ? "Semua status" : statusKey}
                         </span>
                         <span className="request-filter-count">
                           {reqCounts.status[statusKey]}
@@ -1191,7 +967,11 @@ export function DirektoriClient({
                   }
                 >
                   <span>Lokasi Permintaan</span>
-                  <ChevronDown className="filter-accordion-chevron" size={16} aria-hidden="true" />
+                  <ChevronDown
+                    className="filter-accordion-chevron"
+                    size={16}
+                    aria-hidden="true"
+                  />
                 </button>
 
                 {reqOpenSections.location && (
@@ -1257,7 +1037,21 @@ export function DirektoriClient({
           </div>
 
           <div id="requestList" className="card-grid">
-            {filteredRequests.length === 0 ? (
+            {loadingKind === "request" && requests.length === 0 ? (
+              <DirectoryLoadingSkeleton />
+            ) : tabErrors.request && requests.length === 0 ? (
+              <div className="request-empty-state" role="alert">
+                <h3>Daftar gagal dimuat</h3>
+                <p>{tabErrors.request}</p>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => void loadMore("request", false, true)}
+                >
+                  Coba lagi
+                </button>
+              </div>
+            ) : filteredRequests.length === 0 ? (
               <div className="request-empty-state">
                 {requests.length === 0 ? (
                   <>
@@ -1289,7 +1083,7 @@ export function DirektoriClient({
                 )}
               </div>
             ) : (
-              filteredRequests.map((item) => {
+              filteredRequests.map((item, idx) => {
                 const pastDeadline = isPastDeadline(item);
                 const statusText = pastDeadline
                   ? "Ditutup"
@@ -1302,7 +1096,11 @@ export function DirektoriClient({
                 return (
                   <article key={item.id} className="directory-card">
                     <div className="card-image-wrapper">
-                      <CardImage src={item.image} alt={item.title} />
+                      <CardImage
+                        src={item.image}
+                        alt={item.title}
+                        eager={activeTab === "permintaan" && idx < 2}
+                      />
                       <span className={`status ${statusClass}`}>
                         {statusText}
                       </span>
@@ -1335,7 +1133,11 @@ export function DirektoriClient({
                       <p>{item.summary}</p>
                     </div>
 
-                    <div className={`card-actions${canChat(item) ? " has-chat" : ""}`}>
+                    <div
+                      className={`card-actions${
+                        canChat(item) ? " has-chat" : ""
+                      }`}
+                    >
                       <button
                         type="button"
                         className="card-button button-detail"
@@ -1418,7 +1220,7 @@ export function DirektoriClient({
                   <input
                     type="search"
                     id="searchOffer"
-                    placeholder="Cari barang atau penjual"
+                    placeholder="Cari barang atau toko"
                     aria-label="Cari penawaran desa"
                     value={offerSearch}
                     onChange={(e) => {
@@ -1465,7 +1267,11 @@ export function DirektoriClient({
                   }
                 >
                   <span>Jenis</span>
-                  <ChevronDown className="filter-accordion-chevron" size={16} aria-hidden="true" />
+                  <ChevronDown
+                    className="filter-accordion-chevron"
+                    size={16}
+                    aria-hidden="true"
+                  />
                 </button>
 
                 {offerOpenSections.jenis && (
@@ -1505,7 +1311,11 @@ export function DirektoriClient({
                   }
                 >
                   <span>Ketersediaan</span>
-                  <ChevronDown className="filter-accordion-chevron" size={16} aria-hidden="true" />
+                  <ChevronDown
+                    className="filter-accordion-chevron"
+                    size={16}
+                    aria-hidden="true"
+                  />
                 </button>
 
                 {offerOpenSections.availability && (
@@ -1552,7 +1362,11 @@ export function DirektoriClient({
                   }
                 >
                   <span>Status Penawaran</span>
-                  <ChevronDown className="filter-accordion-chevron" size={16} aria-hidden="true" />
+                  <ChevronDown
+                    className="filter-accordion-chevron"
+                    size={16}
+                    aria-hidden="true"
+                  />
                 </button>
 
                 {offerOpenSections.status && (
@@ -1568,9 +1382,7 @@ export function DirektoriClient({
                           onClick={() => setDraftOfferStatus(statusKey)}
                         >
                           <span>
-                            {statusKey === "semua"
-                              ? "Semua status"
-                              : statusKey}
+                            {statusKey === "semua" ? "Semua status" : statusKey}
                           </span>
                           <span className="offer-filter-count">
                             {offerCounts.status[statusKey]}
@@ -1598,7 +1410,11 @@ export function DirektoriClient({
                   }
                 >
                   <span>Jangkauan</span>
-                  <ChevronDown className="filter-accordion-chevron" size={16} aria-hidden="true" />
+                  <ChevronDown
+                    className="filter-accordion-chevron"
+                    size={16}
+                    aria-hidden="true"
+                  />
                 </button>
 
                 {offerOpenSections.coverage && (
@@ -1674,7 +1490,25 @@ export function DirektoriClient({
             </p>
           </div>
 
-          {filteredOffers.length === 0 ? (
+          {loadingKind === "offer" && offers.length === 0 ? (
+            <DirectoryLoadingSkeleton />
+          ) : tabErrors.offer && offers.length === 0 ? (
+            <div
+              id="offerEmptyState"
+              className="offer-empty-state show"
+              role="alert"
+            >
+              <h3>Daftar gagal dimuat</h3>
+              <p>{tabErrors.offer}</p>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => void loadMore("offer", false, true)}
+              >
+                Coba lagi
+              </button>
+            </div>
+          ) : filteredOffers.length === 0 ? (
             <div id="offerEmptyState" className="offer-empty-state show">
               {offers.length === 0 ? (
                 <>
@@ -1709,7 +1543,7 @@ export function DirektoriClient({
             </div>
           ) : (
             <div id="offerList" className="card-grid offer-product-grid">
-              {filteredOffers.map((item) => {
+              {filteredOffers.map((item, idx) => {
                 const statusText = normalizeOfferStatus(item);
                 const isActive = statusText === "Aktif";
                 const statusClass = isActive
@@ -1722,7 +1556,11 @@ export function DirektoriClient({
                   <article key={item.id} className="directory-card">
                     <div className="card-image-wrapper">
                       {item.image ? (
-                        <CardImage src={item.image} alt={item.title} />
+                        <CardImage
+                          src={item.image}
+                          alt={item.title}
+                          eager={activeTab === "penawaran" && idx < 2}
+                        />
                       ) : (
                         <div
                           className="offer-image-placeholder"
@@ -1774,10 +1612,18 @@ export function DirektoriClient({
 
                     <div className="card-note">
                       <small>Catatan</small>
-                      <p>{item.note || item.summary || "Belum ada catatan tambahan."}</p>
+                      <p>
+                        {item.note ||
+                          item.summary ||
+                          "Belum ada catatan tambahan."}
+                      </p>
                     </div>
 
-                    <div className={`card-actions${canChat(item) ? " has-chat" : ""}`}>
+                    <div
+                      className={`card-actions${
+                        canChat(item) ? " has-chat" : ""
+                      }`}
+                    >
                       <button
                         type="button"
                         className="card-button button-detail"
@@ -1828,435 +1674,20 @@ export function DirektoriClient({
         </section>
       </main>
 
-      {/* MODAL DETAIL */}
       {selectedModal && (
-        <div
-          id="detailModal"
-          className="modal show"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Detail ${selectedModal.item.title}`}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setSelectedModal(null);
-            }
-          }}
-        >
-          <div className="modal-content" ref={modalRef}>
-            <button
-              type="button"
-              className="modal-close"
-              id="closeModal"
-              aria-label="Tutup detail"
-              onClick={() => setSelectedModal(null)}
-            >
-              ×
-            </button>
-
-            <div id="modalBody">
-              {selectedModal.type === "request" ? (
-                (() => {
-                  const reqItem = selectedModal.item;
-                  const pastDeadline = isPastDeadline(reqItem);
-                  const statusText = pastDeadline
-                    ? "Ditutup"
-                    : normalizeRequestStatus(reqItem.status);
-                  const statusClass = pastDeadline
-                    ? "status-selesai"
-                    : getRequestStatusClass(reqItem.status);
-                  const isClosed = pastDeadline || statusText === "Selesai";
-                  const requestedQuantity = Number(reqItem.requestedQuantity) || 0;
-                  const fulfilledQuantity = Math.min(
-                    requestedQuantity,
-                    Math.max(0, Number(reqItem.fulfilledQuantity) || 0)
-                  );
-                  const remainingQuantity = Math.max(
-                    0,
-                    requestedQuantity - fulfilledQuantity
-                  );
-                  const fulfillmentPercent =
-                    requestedQuantity > 0
-                      ? Math.round(
-                          (fulfilledQuantity / requestedQuantity) * 100
-                        )
-                      : 0;
-                  const remainingLabel =
-                    requestedQuantity > 0
-                      ? `${remainingQuantity.toLocaleString("id-ID")} ${reqItem.unit}`
-                      : reqItem.volume;
-
-                  return (
-                    <>
-                      <div className="modal-image-wrapper">
-                        <img
-                          src={reqItem.image}
-                          alt={`Foto ${reqItem.title}`}
-                          className="modal-image"
-                        />
-                        <span className={`modal-status ${statusClass}`}>
-                          {statusText}
-                        </span>
-                      </div>
-
-                      <div className="modal-section">
-                        <h2>{reqItem.title}</h2>
-                        <p className="modal-partner">{reqItem.company}</p>
-                      </div>
-
-                      <div className="modal-section">
-                        <h4>Detail Permintaan</h4>
-                        <div className="modal-info-grid">
-                          <div>
-                            <small>Jumlah</small>
-                            <strong>{reqItem.volume}</strong>
-                          </div>
-                          <div>
-                            <small>Tanggal Pengajuan</small>
-                            <strong>{reqItem.submissionDate}</strong>
-                          </div>
-                          <div>
-                            <small>Tanggal Dibutuhkan</small>
-                            <strong>{reqItem.deadline}</strong>
-                          </div>
-                          <div>
-                            <small>Lokasi Pengiriman</small>
-                            <strong>{reqItem.location}</strong>
-                          </div>
-                        </div>
-
-                        <div className="fulfillment-panel">
-                          <div className="fulfillment-heading">
-                            <h4>Progres Pemenuhan</h4>
-                            <strong className="fulfillment-percent">
-                              {fulfillmentPercent}%
-                            </strong>
-                          </div>
-
-                          <div
-                            className="fulfillment-track"
-                            role="progressbar"
-                            aria-label="Persentase pemenuhan permintaan"
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-valuenow={fulfillmentPercent}
-                          >
-                            <span style={{ width: `${fulfillmentPercent}%` }} />
-                          </div>
-
-                          <div className="fulfillment-stats">
-                            <span>Sisa kebutuhan</span>
-                            <strong>{remainingLabel}</strong>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="modal-section">
-                        <h4>Informasi Mitra</h4>
-                        {user && !isRevealed(reqItem) ? (
-                          <InterestGate
-                            ownerLabel="pembeli"
-                            busy={interestBusyId === reqItem.id}
-                            error={interestError?.id === reqItem.id ? interestError.message : ""}
-                            onConfirm={() => handleExpressInterest(reqItem.id, "request")}
-                          />
-                        ) : user ? (
-                          <div className="modal-contact">
-                            <p>
-                              <strong>Penanggung jawab:</strong>{" "}
-                              {reqItem.contact.pic || "-"} (
-                              {reqItem.contact.role || "Penanggung Jawab"})
-                            </p>
-                            <p>
-                              <strong>Alamat:</strong>{" "}
-                              {reqItem.partnerAddress || reqItem.location}
-                            </p>
-                            <p>
-                              <strong>Email:</strong>{" "}
-                              {reqItem.contact.email || "-"}
-                            </p>
-                            <p>
-                              <strong>Telepon:</strong>{" "}
-                              <PhoneLink phone={reqItem.contact.phone} />
-                            </p>
-                            <p>
-                              <strong>WhatsApp:</strong>{" "}
-                              <PhoneLink
-                                phone={
-                                  reqItem.contact.whatsapp ||
-                                  reqItem.contact.phone
-                                }
-                                whatsapp
-                              />
-                            </p>
-                          </div>
-                        ) : (
-                          <div className="modal-contact-locked">
-                            <span className="modal-lock-icon" aria-hidden="true">
-                              🔒
-                            </span>
-                            <div>
-                              <strong>Informasi kontak dibatasi</strong>
-                              <p>
-                                Masuk sebagai pelaku usaha desa untuk melihat
-                                informasi kontak mitra.
-                              </p>
-                              <Link href="/masuk?next=/direktori">
-                                Masuk ke akun
-                              </Link>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="modal-section modal-note-section">
-                        <h4>Catatan</h4>
-                        <p>{reqItem.summary}</p>
-                      </div>
-
-                      <div className="modal-action">
-                        {canChat(reqItem) && (
-                          <button
-                            type="button"
-                            className="modal-chat-button"
-                            disabled={chatBusyId === reqItem.id}
-                            onClick={() => handleStartChat(reqItem.id)}
-                          >
-                            <MessageCircle size={18} aria-hidden="true" />
-                            {user ? "Chat Pembeli" : "Masuk untuk Chat"}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className={
-                            isClosed ? "button-disabled" : "button-offer"
-                          }
-                          aria-disabled={isClosed ? "true" : "false"}
-                          disabled={isClosed}
-                          title={
-                            isClosed
-                              ? pastDeadline
-                              ? "Batas waktu permintaan sudah lewat"
-                              : "Permintaan mitra sudah terpenuhi"
-                              : "Ajukan penawaran untuk permintaan ini"
-                          }
-                          onClick={() => {
-                            if (!isClosed) {
-                              const reqId = reqItem.id;
-                              setSelectedModal(null);
-                              handleAddOfferClick(reqId);
-                            }
-                          }}
-                        >
-                          Ajukan Penawaran
-                        </button>
-                      </div>
-                      {chatErrorFor(reqItem.id)}
-                    </>
-                  );
-                })()
-              ) : (
-                (() => {
-                  const offerItem = selectedModal.item;
-                  const statusText = normalizeOfferStatus(offerItem);
-                  const isActive = statusText === "Aktif";
-                  const statusClass = isActive
-                    ? "status-proses"
-                    : "status-selesai";
-                  const availLabel = normalizeOfferAvailabilityLabel(offerItem);
-                  const estAvailLabel =
-                    getOfferEstimatedAvailabilityLabel(offerItem);
-                  const isFarmerGroup =
-                    /^kelompok[_ ]tani$/i.test(offerItem.providerType) ||
-                    offerItem.business.toLowerCase().includes("kelompok tani");
-
-                  return (
-                    <>
-                      {offerItem.image ? (
-                        <div className="modal-image-wrapper">
-                          <img
-                            src={offerItem.image}
-                            alt={offerItem.title}
-                            className="modal-image"
-                          />
-                          <span className={`modal-status ${statusClass}`}>
-                            {statusText}
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="modal-section">
-                          <span className={`modal-status ${statusClass}`}>
-                            {statusText}
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="modal-section">
-                        <h2>{offerItem.title}</h2>
-                        <p className="modal-partner">{offerItem.business}</p>
-                      </div>
-
-                      <div className="modal-section">
-                        <h4>Detail Penawaran</h4>
-                        <div className="modal-info-grid">
-                          <div>
-                            <small>Jumlah</small>
-                            <strong>{offerItem.capacity || "-"}</strong>
-                          </div>
-                          <div>
-                            <small>Tanggal Penawaran</small>
-                            <strong>
-                              {offerItem.offerDate || "Belum dicantumkan"}
-                            </strong>
-                          </div>
-                          <div>
-                            <small>Status Ketersediaan</small>
-                            <strong>{availLabel}</strong>
-                          </div>
-                          <div>
-                            <small>Estimasi Ketersediaan</small>
-                            <strong>{estAvailLabel}</strong>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="modal-section">
-                        <h4>Informasi Pelaku Usaha</h4>
-                        {user && !isRevealed(offerItem) ? (
-                          <BuyerInterestForm
-                            key={offerItem.id}
-                            offer={offerItem}
-                            defaultBuyerName={user.businessName || user.fullName || ""}
-                            busy={interestBusyId === offerItem.id}
-                            error={interestError?.id === offerItem.id ? interestError.message : ""}
-                            onSubmit={(details) =>
-                              handleExpressInterest(offerItem.id, "offer", details)
-                            }
-                          />
-                        ) : user ? (
-                          <div className="modal-contact">
-                            {revealedIds.has(offerItem.id) && (
-                              <p className="buyer-interest-sent" role="status">
-                                Minat Anda sudah terkirim ke penjual.
-                              </p>
-                            )}
-                            <p>
-                              <strong>Nama penawar:</strong>{" "}
-                              {offerItem.business}
-                            </p>
-                            {offerItem.contact.pic && (
-                              <p>
-                                <strong>Penanggung jawab:</strong> {offerItem.contact.pic}
-                              </p>
-                            )}
-                            {offerItem.contact.phone && (
-                              <p>
-                                <strong>Nomor HP:</strong>{" "}
-                                <PhoneLink phone={offerItem.contact.phone} />
-                              </p>
-                            )}
-                            {whatsAppUrl(offerItem.contact.phone) && (
-                              <p>
-                                <a
-                                  className="button-offer card-button"
-                                  href={
-                                    whatsAppUrl(
-                                      offerItem.contact.phone,
-                                      `Halo ${offerItem.business}, saya tertarik dengan penawaran ${offerItem.title} di Direktori Desa Jarak.`
-                                    )!
-                                  }
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  Hubungi lewat WhatsApp
-                                </a>
-                              </p>
-                            )}
-
-                            {isFarmerGroup && (
-                              <>
-                                <h4>Anggota yang Menyediakan</h4>
-                                <div className="modal-farmer-list">
-                                  {offerItem.farmers.length > 0 ? (
-                                    offerItem.farmers.map((farmer, idx) => (
-                                      <div
-                                        key={idx}
-                                        className="modal-farmer-item"
-                                      >
-                                        <strong>{farmer.name}</strong>
-                                        {farmer.phone && (
-                                          <span>
-                                            <PhoneLink phone={farmer.phone} />
-                                          </span>
-                                        )}
-                                        {farmer.quantity && (
-                                          <small>
-                                            Pasokan:{" "}
-                                            {`${farmer.quantity} ${farmer.unit}`.trim()}
-                                          </small>
-                                        )}
-                                        {farmer.price && (
-                                          <small>Harga: {farmer.price}</small>
-                                        )}
-                                      </div>
-                                    ))
-                                  ) : (
-                                    <p>
-                                      Daftar anggota belum dicantumkan.
-                                    </p>
-                                  )}
-                                </div>
-                              </>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="modal-contact-locked">
-                            <span className="modal-lock-icon" aria-hidden="true">
-                              🔒
-                            </span>
-                            <div>
-                              <strong>Informasi kontak dibatasi</strong>
-                              <p>
-                                Masuk ke akun untuk melihat informasi penawar
-                                dan menghubungi secara langsung.
-                              </p>
-                              <Link href="/masuk?next=/direktori">
-                                Masuk ke akun
-                              </Link>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="modal-section modal-note-section">
-                        <h4>Catatan Penawaran</h4>
-                        <p>
-                          {offerItem.note ||
-                            offerItem.summary ||
-                            "Belum ada catatan tambahan."}
-                        </p>
-                      </div>
-
-                      {canChat(offerItem) && (
-                        <div className="modal-action">
-                          <button
-                            type="button"
-                            className="modal-chat-button"
-                            disabled={chatBusyId === offerItem.id}
-                            onClick={() => handleStartChat(offerItem.id)}
-                          >
-                            <MessageCircle size={18} aria-hidden="true" />
-                            {user ? "Chat Penjual" : "Masuk untuk Chat"}
-                          </button>
-                        </div>
-                      )}
-                      {chatErrorFor(offerItem.id)}
-                    </>
-                  );
-                })()
-              )}
-            </div>
-          </div>
-        </div>
+        <DirektoriModal
+          selectedModal={selectedModal}
+          user={user}
+          revealedIds={revealedIds}
+          onMarkRevealed={handleMarkRevealed}
+          onUpdateRequest={handleUpdateRequest}
+          onUpdateOffer={handleUpdateOffer}
+          onAddOfferClick={handleAddOfferClick}
+          onStartChat={handleStartChat}
+          chatBusyId={chatBusyId}
+          chatError={chatError}
+          onClose={handleCloseModal}
+        />
       )}
     </>
   );

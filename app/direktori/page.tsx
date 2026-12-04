@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Navbar } from "@/components/navbar";
 import { DirektoriClient } from "@/components/direktori/direktori-client";
+import { fetchCachedPublicDirectoryPage } from "@/lib/directory-cache";
 import { DIRECTORY_PAGE_SIZE, fetchDirectoryPage } from "@/lib/directory-data";
+import type {
+  DirectoryOfferItem,
+  DirectoryRequestItem,
+} from "@/lib/listings-shared";
 import {
   createServerSupabaseClient,
   getCurrentUserProfile,
@@ -18,34 +24,92 @@ export default async function DirektoriPage({
 }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
-  const [user, supabase, params] = await Promise.all([
-    getCurrentUserProfile(),
-    createServerSupabaseClient(),
-    searchParams,
-  ]);
+  const [cookieStore, params] = await Promise.all([cookies(), searchParams]);
+  const hasAuthCookie = cookieStore
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-"));
 
-  const signedIn = Boolean(user);
-  const [requests, offers] = await Promise.all([
-    fetchDirectoryPage(supabase, "request", 0, DIRECTORY_PAGE_SIZE, signedIn).catch(() => ({
-      items: [],
-      total: 0,
-    })),
-    fetchDirectoryPage(supabase, "offer", 0, DIRECTORY_PAGE_SIZE, signedIn).catch(() => ({
-      items: [],
-      total: 0,
-    })),
-  ]);
+  const initialTab = params.tab === "penawaran" ? "penawaran" : "permintaan";
+  const activeKind = initialTab === "penawaran" ? "offer" : "request";
+
+  let user = null;
+  let initialRequests: DirectoryRequestItem[] = [];
+  let requestTotal = 0;
+  let initialOffers: DirectoryOfferItem[] = [];
+  let offerTotal = 0;
+  let initialError: string | null = null;
+
+  try {
+    if (!hasAuthCookie) {
+      if (activeKind === "request") {
+        const page = await fetchCachedPublicDirectoryPage(
+          "request",
+          0,
+          DIRECTORY_PAGE_SIZE
+        );
+        initialRequests = page.items;
+        requestTotal = page.total;
+      } else {
+        const page = await fetchCachedPublicDirectoryPage(
+          "offer",
+          0,
+          DIRECTORY_PAGE_SIZE
+        );
+        initialOffers = page.items;
+        offerTotal = page.total;
+      }
+    } else {
+      const [resolvedUser, supabase] = await Promise.all([
+        getCurrentUserProfile(),
+        createServerSupabaseClient(),
+      ]);
+      user = resolvedUser;
+      const signedIn = Boolean(user);
+
+      if (activeKind === "request") {
+        const page = await fetchDirectoryPage(
+          supabase,
+          "request",
+          0,
+          DIRECTORY_PAGE_SIZE,
+          signedIn
+        );
+        initialRequests = page.items;
+        requestTotal = page.total;
+      } else {
+        const page = await fetchDirectoryPage(
+          supabase,
+          "offer",
+          0,
+          DIRECTORY_PAGE_SIZE,
+          signedIn
+        );
+        initialOffers = page.items;
+        offerTotal = page.total;
+      }
+    }
+  } catch (err) {
+    initialError =
+      err instanceof Error
+        ? err.message
+        : "Daftar gagal dimuat. Periksa koneksi lalu coba lagi.";
+  }
 
   return (
     <>
       <Navbar initialUser={user} />
       <DirektoriClient
-        initialRequests={requests.items}
-        requestTotal={requests.total}
-        initialOffers={offers.items}
-        offerTotal={offers.total}
+        initialRequests={initialRequests}
+        requestTotal={requestTotal}
+        initialOffers={initialOffers}
+        offerTotal={offerTotal}
         initialUser={user}
-        initialTab={params.tab === "penawaran" ? "penawaran" : "permintaan"}
+        initialTab={initialTab}
+        initialError={initialError}
+        initialLoadedTabs={{
+          permintaan: activeKind === "request",
+          penawaran: activeKind === "offer",
+        }}
       />
     </>
   );

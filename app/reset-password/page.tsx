@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
 import { Navbar } from "@/components/navbar";
-import { createClient } from "@/lib/supabase/client";
 import { cleanPassword, PASSWORD_MIN_LENGTH } from "@/lib/auth";
 import "../masuk/login.css";
 
@@ -20,37 +19,47 @@ export default function ResetPasswordPage() {
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   useEffect(() => {
-    const supabase = createClient();
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
 
     function enableReset() {
+      if (!active) return;
       setIntroText("Masukkan kata sandi baru untuk akun Anda.");
       setReady(true);
     }
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") {
-        enableReset();
-      }
-    });
+    import("@/lib/supabase/client").then(({ createClient }) => {
+      if (!active) return;
+      const supabase = createClient();
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        enableReset();
-      } else if (
-        typeof window !== "undefined" &&
-        !window.location.hash.includes("access_token") &&
-        !window.location.search.includes("code=")
-      ) {
-        setIntroText(
-          "Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru dari halaman masuk (Lupa kata sandi?)."
-        );
-      }
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((event) => {
+        if (event === "PASSWORD_RECOVERY") {
+          enableReset();
+        }
+      });
+      unsubscribe = () => subscription.unsubscribe();
+
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (!active) return;
+        if (session) {
+          enableReset();
+        } else if (
+          typeof window !== "undefined" &&
+          !window.location.hash.includes("access_token") &&
+          !window.location.search.includes("code=")
+        ) {
+          setIntroText(
+            "Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru dari halaman masuk (Lupa kata sandi?)."
+          );
+        }
+      });
     });
 
     return () => {
-      subscription.unsubscribe();
+      active = false;
+      unsubscribe?.();
     };
   }, []);
 
@@ -70,6 +79,7 @@ export default function ResetPasswordPage() {
     }
 
     setSaving(true);
+    const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
     const { error } = await supabase.auth.updateUser({ password });
 

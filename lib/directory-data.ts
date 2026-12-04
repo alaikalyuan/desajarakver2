@@ -4,7 +4,7 @@ import {
   mapRowToDirectoryRequest,
   type DirectoryOfferItem,
   type DirectoryRequestItem,
-} from "@/lib/listings";
+} from "@/lib/listings-shared";
 
 /** Listings per "Muat lagi" page in the directory. */
 export const DIRECTORY_PAGE_SIZE = 20;

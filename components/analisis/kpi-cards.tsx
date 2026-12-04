@@ -108,7 +108,7 @@ export function KpiCards({
           aria-label="Pilih barang untuk modal per satuan"
           value={selectedItem}
           onChange={(e) => setSelectedItem(e.target.value)}
-          className="w-full min-h-11 text-sm border border-gray-500 rounded-md px-2 py-1 bg-white text-gray-800 mb-1.5 focus:outline-none focus:ring-2 focus:ring-[#1b4332] cursor-pointer"
+          className="w-full min-h-11 text-base md:text-sm border border-gray-500 rounded-md px-2 py-1 bg-white text-gray-800 mb-1.5 focus:outline-none focus:ring-2 focus:ring-[#1b4332] cursor-pointer"
         >
           <option value="all">Semua Barang</option>
           {items.map((k) => (

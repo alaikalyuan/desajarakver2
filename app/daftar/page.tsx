@@ -23,7 +23,6 @@ import {
   TURNSTILE_SITE_KEY,
   type TurnstileHandle,
 } from "@/components/turnstile";
-import { createClient } from "@/lib/supabase/client";
 import { cleanPassword, PASSWORD_MIN_LENGTH, type UserRole } from "@/lib/auth";
 import "./daftar.css";
 
@@ -182,6 +181,7 @@ export default function DaftarPage() {
     }
 
     setLoading(true);
+    const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
 
     try {
