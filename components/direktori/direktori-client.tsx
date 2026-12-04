@@ -1220,7 +1220,7 @@ export function DirektoriClient({
                   <input
                     type="search"
                     id="searchOffer"
-                    placeholder="Cari barang atau penjual"
+                    placeholder="Cari barang atau toko"
                     aria-label="Cari penawaran desa"
                     value={offerSearch}
                     onChange={(e) => {

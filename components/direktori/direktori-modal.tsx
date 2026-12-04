@@ -395,8 +395,8 @@ export function DirektoriModal({
                       alt={`Foto ${reqItem.title}`}
                       width={701}
                       height={438}
-                      sizes="(max-width: 640px) 100vw, 600px"
-                      quality={75}
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      quality={70}
                       unoptimized={reqItem.image.startsWith("data:")}
                       className="modal-image"
                     />
@@ -585,8 +585,8 @@ export function DirektoriModal({
                         alt={offerItem.title}
                         width={701}
                         height={438}
-                        sizes="(max-width: 640px) 100vw, 600px"
-                        quality={75}
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        quality={70}
                         unoptimized={offerItem.image.startsWith("data:")}
                         className="modal-image"
                       />

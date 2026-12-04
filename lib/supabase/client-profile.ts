@@ -43,6 +43,7 @@ export function fetchBrowserUserProfile(): Promise<UserProfile | null> {
           role: profile.role as UserRole,
         };
       } catch {
+        profilePromise = null;
         return null;
       }
     })();
