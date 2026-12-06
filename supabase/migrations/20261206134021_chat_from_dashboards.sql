@@ -182,13 +182,13 @@ begin
   perform pg_advisory_xact_lock(hashtext('chat-start:' || uid::text));
   perform private.check_chat_quota(uid);
 
-  insert into public.conversations
+  insert into public.conversations as c
     (listing_id, listing_kind, listing_title, starter_id, owner_id, opened_by, starter_opened, owner_opened)
   values (p_listing_id, target.kind, private.listing_title(target.data), v_starter, v_owner, uid,
           uid = v_starter, uid = v_owner)
   on conflict (listing_id, starter_id) do update
-    set starter_opened = public.conversations.starter_opened or uid = v_starter,
-        owner_opened = public.conversations.owner_opened or uid = v_owner
+    set starter_opened = c.starter_opened or uid = v_starter,
+        owner_opened = c.owner_opened or uid = v_owner
   returning id into existing;
   return existing;
 end;
