@@ -11,14 +11,21 @@
 -- key stays (listing_id, starter_id), with the starter being the
 -- non-owner of the listing the chat is about.
 --
--- opened_by records who opened the chat (null on older rows = the starter).
--- An empty chat is listed only for the person who opened it, so an owner
+-- starter_opened / owner_opened record which of the two people has opened
+-- the chat. An empty chat is listed only for whoever opened it, so someone
 -- who opens a chat but writes nothing does not leave an empty chat in the
--- other person's list. The 20-new-chats-a-day limit now counts the chats a
--- user opened, not the ones where they happen to be the starter.
+-- other person's list. When the second person opens the same empty chat,
+-- their flag is set too, so it shows up in their list as well.
+-- opened_by records who created the row (null on older rows = the starter),
+-- so the 20-new-chats-a-day limit counts the chats a user opened, not the
+-- ones where they happen to be the starter.
 
 alter table public.conversations
-  add column opened_by uuid references auth.users(id) on delete set null;
+  add column opened_by uuid references auth.users(id) on delete set null,
+  -- Every existing chat was opened by its starter.
+  add column starter_opened boolean not null default true,
+  add column owner_opened boolean not null default false;
+alter table public.conversations alter column starter_opened set default false;
 
 -- my_listing_interests gains user_id, so the owner can open a chat with the
 -- person. Only the listing's owner receives it.
@@ -62,8 +69,8 @@ end;
 $$;
 revoke execute on function private.check_chat_quota(uuid) from public, anon, authenticated;
 
--- Same as before, except the quota counts chats the caller opened and the
--- new row records opened_by.
+-- Same as before, except the quota counts chats the caller opened, and the
+-- caller's starter_opened flag is set (also on an existing chat).
 create or replace function public.start_conversation(p_listing_id text) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -87,9 +94,10 @@ begin
     raise exception 'Ini listing Anda sendiri.' using errcode = '22023';
   end if;
 
-  select id into existing from public.conversations
-   where listing_id = p_listing_id and starter_id = uid;
-  if found then
+  update public.conversations set starter_opened = true
+   where listing_id = p_listing_id and starter_id = uid
+  returning id into existing;
+  if existing is not null then
     return existing;
   end if;
 
@@ -100,15 +108,11 @@ begin
   perform pg_advisory_xact_lock(hashtext('chat-start:' || uid::text));
   perform private.check_chat_quota(uid);
 
-  insert into public.conversations (listing_id, listing_kind, listing_title, starter_id, owner_id, opened_by)
-  values (p_listing_id, target.kind, private.listing_title(target.data), uid, target.owner_id, uid)
-  on conflict (listing_id, starter_id) do nothing
+  insert into public.conversations
+    (listing_id, listing_kind, listing_title, starter_id, owner_id, opened_by, starter_opened)
+  values (p_listing_id, target.kind, private.listing_title(target.data), uid, target.owner_id, uid, true)
+  on conflict (listing_id, starter_id) do update set starter_opened = true
   returning id into existing;
-
-  if existing is null then
-    select id into existing from public.conversations
-     where listing_id = p_listing_id and starter_id = uid;
-  end if;
   return existing;
 end;
 $$;
@@ -166,24 +170,26 @@ begin
     raise exception 'Ini listing Anda sendiri.' using errcode = '22023';
   end if;
 
-  select id into existing from public.conversations
-   where listing_id = p_listing_id and starter_id = v_starter;
-  if found then
+  update public.conversations
+     set starter_opened = starter_opened or uid = v_starter,
+         owner_opened = owner_opened or uid = v_owner
+   where listing_id = p_listing_id and starter_id = v_starter
+  returning id into existing;
+  if existing is not null then
     return existing;
   end if;
 
   perform pg_advisory_xact_lock(hashtext('chat-start:' || uid::text));
   perform private.check_chat_quota(uid);
 
-  insert into public.conversations (listing_id, listing_kind, listing_title, starter_id, owner_id, opened_by)
-  values (p_listing_id, target.kind, private.listing_title(target.data), v_starter, v_owner, uid)
-  on conflict (listing_id, starter_id) do nothing
+  insert into public.conversations
+    (listing_id, listing_kind, listing_title, starter_id, owner_id, opened_by, starter_opened, owner_opened)
+  values (p_listing_id, target.kind, private.listing_title(target.data), v_starter, v_owner, uid,
+          uid = v_starter, uid = v_owner)
+  on conflict (listing_id, starter_id) do update
+    set starter_opened = public.conversations.starter_opened or uid = v_starter,
+        owner_opened = public.conversations.owner_opened or uid = v_owner
   returning id into existing;
-
-  if existing is null then
-    select id into existing from public.conversations
-     where listing_id = p_listing_id and starter_id = v_starter;
-  end if;
   return existing;
 end;
 $$;
@@ -191,7 +197,7 @@ revoke execute on function public.start_deal_conversation(text, uuid) from publi
 grant execute on function public.start_deal_conversation(text, uuid) to authenticated;
 
 -- Same columns as before. A chat with messages is listed for both people;
--- an empty one only for the person who opened it.
+-- an empty one only for whoever has opened it.
 create or replace function public.my_conversations()
 returns table (
   id uuid,
@@ -232,6 +238,10 @@ language sql stable security definer set search_path = '' as $$
   left join public.listings l on l.id = c.listing_id
   where (select auth.uid()) in (c.starter_id, c.owner_id)
     and (c.last_message_at is not null
-         or coalesce(c.opened_by, c.starter_id) = (select auth.uid()))
+         or (c.starter_id = (select auth.uid()) and c.starter_opened)
+         or (c.owner_id = (select auth.uid()) and c.owner_opened))
   order by coalesce(c.last_message_at, c.created_at) desc
 $$;
+
+-- PostgREST picks up the new and changed functions.
+notify pgrst, 'reload schema';
