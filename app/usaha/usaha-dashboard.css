@@ -491,18 +491,9 @@
   .usaha-dashboard-scope .layout {
     display: block;
   }
+  /* On phones the hero buttons already lead to the same pages, so the
+     sidebar strip is dropped instead of repeating them. */
   .usaha-dashboard-scope .sidebar {
-    width: 100%;
-    padding: 12px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    flex-direction: row;
-    overflow-x: auto;
-    gap: 6px;
-  }
-  .usaha-dashboard-scope .sidebar-label,
-  .usaha-dashboard-scope .sidebar-bottom {
     display: none;
   }
   .usaha-dashboard-scope .topbar .user-info,
@@ -514,11 +505,6 @@
     min-height: 44px;
     padding: 3px;
     justify-content: center;
-  }
-  .usaha-dashboard-scope .menu-item {
-    width: auto;
-    white-space: nowrap;
-    margin: 0;
   }
   .usaha-dashboard-scope .main-content {
     padding: 20px 14px 30px;

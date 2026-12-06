@@ -21,6 +21,8 @@ export interface DirectoryRequestItem {
   collaborationType: string;
   summary: string;
   volume: string;
+  /** The price the buyer wants to pay, as they wrote it; "" when not given. */
+  priceLabel?: string;
   submissionDate: string;
   frequency: string;
   status: string;
@@ -99,6 +101,16 @@ export interface InterestDetails {
 
 export const DEFAULT_REQUEST_IMAGE = "/assets/Images/Gambar Padi Beras Desa Jarak.jpg";
 export const DEFAULT_OFFER_IMAGE = "/assets/Images/Gambar Jagung Desa Jarak.jpg";
+
+/**
+ * A buyer's free-text price. A bare number gets "Rp" in front; no unit is
+ * added, since the buyer may mean per kg while the amount is in tons.
+ */
+export function requestPriceLabel(note: unknown): string {
+  const text = str(note).trim();
+  if (!text) return "";
+  return /^[\d.,\s]+$/.test(text) ? `Rp ${text}` : text;
+}
 
 export function str(value: unknown): string {
   return value === undefined || value === null ? "" : String(value);
@@ -271,6 +283,7 @@ function mapDirectorySeedRequest(
     collaborationType: "Kontrak",
     summary: str(req.note),
     volume: quantityLabel(req.quantity, req.unit),
+    priceLabel: requestPriceLabel(req.price ?? req.priceNote),
     submissionDate: str(req.submissionDate) || formatIndonesianDate(row.created_at),
     frequency: "Sesuai jadwal mitra",
     status: str(rawData.status) || "Baru",
@@ -429,6 +442,7 @@ function mapRequestRow(row: Record<string, unknown>): DirectoryRequestItem {
     collaborationType: mapCollaborationType(partnershipScheme),
     summary: String(rawData.description || additionalNeeds || `Membutuhkan pasokan ${productType} (${variety || grade}).`),
     volume: quantity ? quantityLabel(quantity, unit) : "-",
+    priceLabel: requestPriceLabel(priceNote),
     submissionDate: formatIndonesianDate(row.created_at),
     frequency: mapFrequencyFilter(String(rawData.frequency || "")),
     status: "Baru",

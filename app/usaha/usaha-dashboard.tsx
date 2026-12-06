@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, PlusCircle } from "lucide-react";
+import { BarChart3, PlusCircle, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatTimestamp, type FormEntry } from "@/lib/forms/form-flow";
 import { formatTanggal } from "@/lib/format";
@@ -296,6 +296,9 @@ export function UsahaDashboard({
               </Link>
               <Link href="/usaha/analisis" className="btn-outline-green">
                 <BarChart3 size={16} aria-hidden="true" /> Buka Analisis Desa
+              </Link>
+              <Link href="/direktori" className="btn-outline-green">
+                <Search size={16} aria-hidden="true" /> Cari Permintaan Mitra
               </Link>
             </div>
           </section>
