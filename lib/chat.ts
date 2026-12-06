@@ -40,6 +40,9 @@ function friendlyChatError(message: string | undefined, fallback: string): strin
   if (/messages_body_check|value too long/i.test(message)) {
     return `Pesan terlalu panjang. Maksimal ${MESSAGE_MAX_LENGTH} karakter.`;
   }
+  if (/could not find the function|schema cache/i.test(message)) {
+    return "Fitur chat ini belum aktif. Coba lagi nanti.";
+  }
   // Messages raised by our own database rules are already in Indonesian.
   return message;
 }
@@ -58,6 +61,20 @@ export function mapMessageRow(row: Record<string, unknown>): ChatMessage {
 export async function startConversation(listingId: string): Promise<string> {
   const { data, error } = await createClient().rpc("start_conversation", {
     p_listing_id: listingId,
+  });
+  if (error || !data) throw new Error(friendlyChatError(error?.message, "Chat gagal dibuka."));
+  return String(data);
+}
+
+/**
+ * Opens a chat from a dashboard. With userId: the caller owns the listing and
+ * userId pressed "Nyatakan Minat" on it. Without: the listing is an offer
+ * sent to one of the caller's requests, and the chat is with its seller.
+ */
+export async function startDealConversation(listingId: string, userId?: string): Promise<string> {
+  const { data, error } = await createClient().rpc("start_deal_conversation", {
+    p_listing_id: listingId,
+    ...(userId ? { p_user_id: userId } : {}),
   });
   if (error || !data) throw new Error(friendlyChatError(error?.message, "Chat gagal dibuka."));
   return String(data);

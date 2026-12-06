@@ -704,3 +704,30 @@
     background: #fdeaea;
   }
 }
+
+/* Chat button in the "orang tertarik" list */
+.usaha-dashboard-scope .interest-chat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--green);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--green);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.usaha-dashboard-scope .interest-chat:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.usaha-dashboard-scope .chat-button-error {
+  flex-basis: 100%;
+  color: #b42318;
+  font-size: 13px;
+}

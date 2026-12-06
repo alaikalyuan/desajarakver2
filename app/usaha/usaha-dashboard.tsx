@@ -38,6 +38,7 @@ function InterestDetailsList({ details }: { details: InterestDetails }) {
 import { fetchUsahaDashboard, type UsahaDashboardData } from "@/lib/dashboard-data";
 import { whatsAppUrl } from "@/lib/contact";
 import { UserMenu } from "@/components/user-menu";
+import { ChatButton } from "@/components/chat-button";
 import type { UserRole } from "@/lib/auth";
 import "./usaha-dashboard.css";
 
@@ -517,6 +518,14 @@ export function UsahaDashboard({
                                         </a>
                                       ) : (
                                         <span>Nomor HP belum dicantumkan</span>
+                                      )}
+                                      {person.userId && (
+                                        <ChatButton
+                                          className="interest-chat"
+                                          listingId={offer.id}
+                                          userId={person.userId}
+                                          label={`Chat ${person.name}`}
+                                        />
                                       )}
                                       <InterestDetailsList details={person.details} />
                                     </li>
