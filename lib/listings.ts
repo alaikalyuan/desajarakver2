@@ -461,6 +461,8 @@ export function expressInterest(listingId: string, details?: InterestDetails) {
 
 export interface ListingInterest {
   listingId: string;
+  /** Null until the database returns it (older function version). */
+  userId: string | null;
   name: string;
   phone: string;
   createdAt: string;
@@ -475,6 +477,7 @@ export async function getMyListingInterests(
   if (error || !Array.isArray(data)) return [];
   return data.map((row: Record<string, unknown>) => ({
     listingId: String(row.listing_id),
+    userId: row.user_id ? String(row.user_id) : null,
     name: String(row.business_name || row.full_name || "Pengguna"),
     phone: String(row.phone || ""),
     createdAt: String(row.created_at || ""),

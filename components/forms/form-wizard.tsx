@@ -729,7 +729,7 @@ export function FormWizard({
   );
   const priceNoteField = (
     <Field
-      label={kind === "request" ? "Harga yang Anda Tawarkan" : "Harga Jual"}
+      label={kind === "request" ? "Harga yang Diinginkan" : "Harga Jual"}
       optional
       hint="Contoh: Rp12.000/kg, atau Rp11.800 - Rp12.300/kg"
     >

@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, PlusCircle } from "lucide-react";
+import { BarChart3, PlusCircle, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatTimestamp, type FormEntry } from "@/lib/forms/form-flow";
 import { formatTanggal } from "@/lib/format";
@@ -38,6 +38,7 @@ function InterestDetailsList({ details }: { details: InterestDetails }) {
 import { fetchUsahaDashboard, type UsahaDashboardData } from "@/lib/dashboard-data";
 import { whatsAppUrl } from "@/lib/contact";
 import { UserMenu } from "@/components/user-menu";
+import { ChatButton } from "@/components/chat-button";
 import type { UserRole } from "@/lib/auth";
 import "./usaha-dashboard.css";
 
@@ -297,6 +298,9 @@ export function UsahaDashboard({
               <Link href="/usaha/analisis" className="btn-outline-green">
                 <BarChart3 size={16} aria-hidden="true" /> Buka Analisis Desa
               </Link>
+              <Link href="/direktori" className="btn-outline-green">
+                <Search size={16} aria-hidden="true" /> Cari Permintaan Mitra
+              </Link>
             </div>
           </section>
 
@@ -514,6 +518,14 @@ export function UsahaDashboard({
                                         </a>
                                       ) : (
                                         <span>Nomor HP belum dicantumkan</span>
+                                      )}
+                                      {person.userId && (
+                                        <ChatButton
+                                          className="interest-chat"
+                                          listingId={offer.id}
+                                          userId={person.userId}
+                                          label={`Chat ${person.name}`}
+                                        />
                                       )}
                                       <InterestDetailsList details={person.details} />
                                     </li>

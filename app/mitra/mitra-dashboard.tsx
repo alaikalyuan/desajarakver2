@@ -13,6 +13,7 @@ import {
 } from "@/lib/listings";
 import { fetchMitraDashboard, type MitraDashboardData } from "@/lib/dashboard-data";
 import { telUrl, whatsAppUrl } from "@/lib/contact";
+import { ChatButton } from "@/components/chat-button";
 import { toKg } from "@/lib/units";
 import { UserMenu } from "@/components/user-menu";
 import "./mitra-dashboard.css";
@@ -657,6 +658,11 @@ export function MitraDashboard({ userId, userName, initialData }: MitraDashboard
                                         </button>
                                       </>
                                     )}
+                                    <ChatButton
+                                      className="outline"
+                                      listingId={String(item.id)}
+                                      label="Chat Penjual"
+                                    />
                                     {item.rawStatus !== "sent" && whatsAppUrl(item.kontak) && (
                                       <a
                                         className="primary"
@@ -892,6 +898,14 @@ function InterestList({ items }: { items: ListingInterest[] }) {
               </a>
             ) : (
               <span>Nomor HP belum dicantumkan</span>
+            )}
+            {person.userId && (
+              <ChatButton
+                className="interest-chat"
+                listingId={person.listingId}
+                userId={person.userId}
+                label={`Chat ${person.name}`}
+              />
             )}
           </li>
         ))}

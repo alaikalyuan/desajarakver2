@@ -1115,6 +1115,10 @@ export function DirektoriClient({
                         <strong>{item.volume}</strong>
                       </div>
                       <div className="info-item">
+                        <small>Harga yang Diinginkan</small>
+                        <strong>{item.priceLabel || "Belum dicantumkan"}</strong>
+                      </div>
+                      <div className="info-item">
                         <small>Tanggal Pengajuan</small>
                         <strong>{item.submissionDate}</strong>
                       </div>

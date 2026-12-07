@@ -418,6 +418,10 @@ export function DirektoriModal({
                         <strong>{reqItem.volume}</strong>
                       </div>
                       <div>
+                        <small>Harga yang Diinginkan</small>
+                        <strong>{reqItem.priceLabel || "Belum dicantumkan"}</strong>
+                      </div>
+                      <div>
                         <small>Tanggal Pengajuan</small>
                         <strong>{reqItem.submissionDate}</strong>
                       </div>
