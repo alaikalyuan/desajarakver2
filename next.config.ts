@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "api-desajarak.desajarak.my.id",
+        hostname: "sxhqfrvmdjkpbfoqdnhq.supabase.co",
         pathname: "/storage/v1/object/public/**",
       },
     ],
